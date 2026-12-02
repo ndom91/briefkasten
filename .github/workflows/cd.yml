@@ -52,12 +52,16 @@ jobs:
           pnpm --filter sveltekasten-web build
       - name: Package web app for Azure
         env:
-          npm_config_node_linker: hoisted
+          pnpm_config_node_linker: hoisted
         run: |
-          pnpm deploy --legacy --filter=sveltekasten-web --prod "$RUNNER_TEMP/deploy-web"
+          pnpm --config.node-linker=hoisted deploy --legacy --filter=sveltekasten-web --prod "$RUNNER_TEMP/deploy-web"
           rm -rf "$RUNNER_TEMP/deploy-web/build" "$RUNNER_TEMP/deploy-web/src" "$RUNNER_TEMP/deploy-web/tests"
           cp -r apps/web/build "$RUNNER_TEMP/deploy-web/build"
+          test -d "$RUNNER_TEMP/deploy-web/node_modules/@prisma/driver-adapter-utils"
           (cd "$RUNNER_TEMP/deploy-web" && zip -qr "$RUNNER_TEMP/deploy-web.zip" .)
+          mkdir -p "$RUNNER_TEMP/verify-web"
+          unzip -q "$RUNNER_TEMP/deploy-web.zip" -d "$RUNNER_TEMP/verify-web"
+          node --input-type=module -e "await import('$RUNNER_TEMP/verify-web/node_modules/@prisma/adapter-pg/dist/index.mjs'); console.log('Unzipped deploy bundle verified OK')"
       - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
         with:
