@@ -17,6 +17,9 @@ env:
   SERVICE_SCANS: ${{ github.actor != 'dependabot[bot]' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
 
 jobs:
+  # Pipeline order: code-quality -> build-and-test -> security -> ci-result.
+  # If a job fails, every job that needs it is skipped; ci-result always runs
+  # and turns the whole run red.
   code-quality:
     name: Code Quality
     runs-on: ubuntu-latest
@@ -57,9 +60,83 @@ jobs:
           if (( ${#files[@]} )); then
             pnpm exec prettier --check -- "${files[@]}"
           fi
+      # SonarQube analysis + Quality Gate runs here, before the unit tests,
+      # so no coverage report is sent to Sonar from this job.
+      - name: Check SonarQube Cloud configuration
+        if: env.SERVICE_SCANS == 'true' && (github.event_name == 'pull_request' || github.ref_name == github.event.repository.default_branch)
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+        run: |
+          if [[ -z "$SONAR_TOKEN" || -z "$SONAR_ORGANIZATION" || -z "$SONAR_PROJECT_KEY" ]]; then
+            echo "::error::Set the SONAR_TOKEN Actions secret and the SONAR_ORGANIZATION and SONAR_PROJECT_KEY Actions variables."
+            exit 1
+          fi
+      - name: SonarQube Cloud Analysis
+        if: env.SERVICE_SCANS == 'true' && (github.event_name == 'pull_request' || github.ref_name == github.event.repository.default_branch)
+        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >-
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.qualitygate.wait=${{ github.event_name == 'pull_request' }}
+      - name: SonarQube Cloud status for external pull requests
+        if: env.SERVICE_SCANS != 'true'
+        run: echo "::notice::SonarQube Cloud analysis requires the repository's SONAR_TOKEN and is skipped for this event."
+
+  build-and-test:
+    name: Build & Testing
+    needs: code-quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PUBLIC_WORKER_URL: http://localhost:8000
+      EDGE_AI_KEY: ""
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Generate Prisma clients
+        run: pnpm db:generate
+      - name: Unit Test & Coverage
+        run: |
+          pnpm --filter sveltekasten-backend test:coverage
+          sed -i 's|^SF:src/|SF:apps/backend/src/|' coverage/lcov.info
+          test -s coverage/lcov.info
+      - name: CI helper tests and coverage
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ci-python"
+          python="$RUNNER_TEMP/ci-python/bin/python"
+          "$python" -m pip install coverage==7.10.7
+          export COVERAGE_FILE="$RUNNER_TEMP/ci-python.coverage"
+          "$python" -m coverage run --include=.github/scripts/check-snyk-changes.py \
+            -m unittest discover -s .github/scripts/tests
+          "$python" -m coverage xml -o coverage/ci-python.xml
+      - name: Build Application
+        run: pnpm build
+      - name: Upload coverage
+        uses: actions/upload-artifact@v6
+        with:
+          name: unit-test-coverage
+          path: |
+            coverage/lcov.info
+            coverage/ci-python.xml
+          if-no-files-found: error
 
   security:
     name: Security Scanning
+    needs: build-and-test
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -149,91 +226,24 @@ jobs:
             --volume "$GITHUB_WORKSPACE:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 \
             git --redact=100 --log-opts="$commits" /repo
 
-  build-and-test:
-    name: Build & Testing
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      PUBLIC_WORKER_URL: http://localhost:8000
-      EDGE_AI_KEY: ""
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6.1.1
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Generate Prisma clients
-        run: pnpm db:generate
-      - name: Unit Test & Coverage
-        run: |
-          pnpm --filter sveltekasten-backend test:coverage
-          sed -i 's|^SF:src/|SF:apps/backend/src/|' coverage/lcov.info
-          test -s coverage/lcov.info
-      - name: CI helper tests and coverage
-        run: |
-          python3 -m venv "$RUNNER_TEMP/ci-python"
-          python="$RUNNER_TEMP/ci-python/bin/python"
-          "$python" -m pip install coverage==7.10.7
-          export COVERAGE_FILE="$RUNNER_TEMP/ci-python.coverage"
-          "$python" -m coverage run --include=.github/scripts/check-snyk-changes.py \
-            -m unittest discover -s .github/scripts/tests
-          "$python" -m coverage xml -o coverage/ci-python.xml
-      - name: Build Application
-        run: pnpm build
-      - name: Upload coverage
-        uses: actions/upload-artifact@v6
-        with:
-          name: unit-test-coverage
-          path: |
-            coverage/lcov.info
-            coverage/ci-python.xml
-          if-no-files-found: error
-      - name: Check SonarQube Cloud configuration
-        if: env.SERVICE_SCANS == 'true' && (github.event_name == 'pull_request' || github.ref_name == github.event.repository.default_branch)
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
-          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
-        run: |
-          if [[ -z "$SONAR_TOKEN" || -z "$SONAR_ORGANIZATION" || -z "$SONAR_PROJECT_KEY" ]]; then
-            echo "::error::Set the SONAR_TOKEN Actions secret and the SONAR_ORGANIZATION and SONAR_PROJECT_KEY Actions variables."
-            exit 1
-          fi
-      - name: SonarQube Cloud Analysis
-        if: env.SERVICE_SCANS == 'true' && (github.event_name == 'pull_request' || github.ref_name == github.event.repository.default_branch)
-        uses: SonarSource/sonarqube-scan-action@v8.5.1
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        with:
-          args: >-
-            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
-            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
-            -Dsonar.qualitygate.wait=${{ github.event_name == 'pull_request' }}
-      - name: SonarQube Cloud status for external pull requests
-        if: env.SERVICE_SCANS != 'true'
-        run: echo "::notice::SonarQube Cloud analysis requires the repository's SONAR_TOKEN and is skipped for this event."
-
   ci-result:
     name: CI Result
     runs-on: ubuntu-latest
-    needs: [code-quality, security, build-and-test]
+    needs: [code-quality, build-and-test, security]
     if: ${{ always() }}
     timeout-minutes: 5
     steps:
-      - name: Check required jobs
+      - name: Check pipeline result
         env:
           QUALITY: ${{ needs.code-quality.result }}
-          SECURITY: ${{ needs.security.result }}
           BUILD: ${{ needs.build-and-test.result }}
+          SECURITY: ${{ needs.security.result }}
         run: |
-          printf 'Code Quality: %s\nSecurity Scanning: %s\nBuild & Testing: %s\n' "$QUALITY" "$SECURITY" "$BUILD"
-          if [[ "$QUALITY" != success || "$SECURITY" != success || "$BUILD" != success ]]; then
+          printf 'Code Quality: %s\nBuild & Testing: %s\nSecurity Scanning: %s\n' "$QUALITY" "$BUILD" "$SECURITY"
+          # Security Scanning only runs after Build & Testing succeeds, and Build & Testing
+          # only runs after Code Quality succeeds. So "success" here means the whole chain
+          # passed; failed, skipped and cancelled all count as a failed CI.
+          if [[ "$SECURITY" != success ]]; then
             echo "::error::CI failed. See the job results for details."
             exit 1
           fi
