@@ -55,6 +55,32 @@ jobs:
           if (( ${#files[@]} )); then
             pnpm exec prettier --check --ignore-unknown "${files[@]}"
           fi
+      # SonarQube static analysis + Quality Gate runs before build-and-test
+      # (Quality Gate in SonarCloud should exclude the Coverage condition).
+      - name: Check SonarQube Cloud configuration
+        if: env.SERVICE_SCANS == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+        run: |
+          if [[ -z "$SONAR_TOKEN" || -z "$SONAR_ORGANIZATION" || -z "$SONAR_PROJECT_KEY" ]]; then
+            echo "::error::Set the SONAR_TOKEN Actions secret and the SONAR_ORGANIZATION and SONAR_PROJECT_KEY Actions variables."
+            exit 1
+          fi
+      - name: SonarQube Cloud Analysis
+        if: env.SERVICE_SCANS == 'true'
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >-
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.qualitygate.wait=true
+      - name: SonarQube Cloud status for external pull requests
+        if: env.SERVICE_SCANS != 'true'
+        run: echo "::notice::SonarQube Cloud analysis requires the repository's SONAR_TOKEN and is skipped for this event."
 
   build-and-test:
     name: Build & Testing
@@ -102,31 +128,6 @@ jobs:
             coverage/lcov.info
             coverage/ci-python.xml
           if-no-files-found: error
-      # SonarQube analysis + Quality Gate runs after unit tests so coverage reports are included.
-      - name: Check SonarQube Cloud configuration
-        if: env.SERVICE_SCANS == 'true'
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
-          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
-        run: |
-          if [[ -z "$SONAR_TOKEN" || -z "$SONAR_ORGANIZATION" || -z "$SONAR_PROJECT_KEY" ]]; then
-            echo "::error::Set the SONAR_TOKEN Actions secret and the SONAR_ORGANIZATION and SONAR_PROJECT_KEY Actions variables."
-            exit 1
-          fi
-      - name: SonarQube Cloud Analysis
-        if: env.SERVICE_SCANS == 'true'
-        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        with:
-          args: >-
-            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
-            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
-            -Dsonar.qualitygate.wait=true
-      - name: SonarQube Cloud status for external pull requests
-        if: env.SERVICE_SCANS != 'true'
-        run: echo "::notice::SonarQube Cloud analysis requires the repository's SONAR_TOKEN and is skipped for this event."
 
   security:
     name: Security Scanning
