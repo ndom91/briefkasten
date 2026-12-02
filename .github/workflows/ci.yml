@@ -28,7 +28,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: pnpm/action-setup@v6.1.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v6
         with:
           node-version-file: .node-version
@@ -55,32 +55,6 @@ jobs:
           if (( ${#files[@]} )); then
             pnpm exec prettier --check --ignore-unknown "${files[@]}"
           fi
-      # SonarQube analysis + Quality Gate runs here, before the unit tests,
-      # so no coverage report is sent to Sonar from this job.
-      - name: Check SonarQube Cloud configuration
-        if: env.SERVICE_SCANS == 'true'
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
-          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
-        run: |
-          if [[ -z "$SONAR_TOKEN" || -z "$SONAR_ORGANIZATION" || -z "$SONAR_PROJECT_KEY" ]]; then
-            echo "::error::Set the SONAR_TOKEN Actions secret and the SONAR_ORGANIZATION and SONAR_PROJECT_KEY Actions variables."
-            exit 1
-          fi
-      - name: SonarQube Cloud Analysis
-        if: env.SERVICE_SCANS == 'true'
-        uses: SonarSource/sonarqube-scan-action@v8.5.1
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        with:
-          args: >-
-            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
-            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
-            -Dsonar.qualitygate.wait=true
-      - name: SonarQube Cloud status for external pull requests
-        if: env.SERVICE_SCANS != 'true'
-        run: echo "::notice::SonarQube Cloud analysis requires the repository's SONAR_TOKEN and is skipped for this event."
 
   build-and-test:
     name: Build & Testing
@@ -95,7 +69,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: pnpm/action-setup@v6.1.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v6
         with:
           node-version-file: .node-version
@@ -128,6 +102,31 @@ jobs:
             coverage/lcov.info
             coverage/ci-python.xml
           if-no-files-found: error
+      # SonarQube analysis + Quality Gate runs after unit tests so coverage reports are included.
+      - name: Check SonarQube Cloud configuration
+        if: env.SERVICE_SCANS == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+        run: |
+          if [[ -z "$SONAR_TOKEN" || -z "$SONAR_ORGANIZATION" || -z "$SONAR_PROJECT_KEY" ]]; then
+            echo "::error::Set the SONAR_TOKEN Actions secret and the SONAR_ORGANIZATION and SONAR_PROJECT_KEY Actions variables."
+            exit 1
+          fi
+      - name: SonarQube Cloud Analysis
+        if: env.SERVICE_SCANS == 'true'
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >-
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.qualitygate.wait=true
+      - name: SonarQube Cloud status for external pull requests
+        if: env.SERVICE_SCANS != 'true'
+        run: echo "::notice::SonarQube Cloud analysis requires the repository's SONAR_TOKEN and is skipped for this event."
 
   security:
     name: Security Scanning
@@ -140,7 +139,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: pnpm/action-setup@v6.1.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: env.SERVICE_SCANS == 'true'
       - uses: actions/setup-node@v6
         if: env.SERVICE_SCANS == 'true'
@@ -150,7 +149,12 @@ jobs:
       - name: Install Snyk CLI
         id: snyk
         if: env.SERVICE_SCANS == 'true'
-        run: npm install --global snyk@1.1309.0
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL "https://github.com/snyk/cli/releases/download/v1.1309.0/snyk-linux" -o "$RUNNER_TEMP/bin/snyk"
+          echo "4802579c2818938a2f4849d270df1139f310104286a8a5c6305328a3c2eb9e1c  $RUNNER_TEMP/bin/snyk" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/snyk"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Snyk Dependency Scan
         if: env.SERVICE_SCANS == 'true'
         env:

@@ -1,232 +1,235 @@
 <script lang="ts">
-import { tick } from "svelte"
-import { toast } from "svelte-sonner"
-import { twJoin } from "tailwind-merge"
-import { browser } from "$app/environment"
-import { goto } from "$app/navigation"
-import { page } from "$app/state"
-import LoginPattern from "$lib/assets/LoginPattern.svelte"
-import { authClient } from "$lib/auth-client"
-import LoadingIndicator from "$lib/components/LoadingIndicator.svelte"
-import { loading } from "$lib/state/loading"
+  import { tick } from "svelte"
+  import { toast } from "svelte-sonner"
+  import { twJoin } from "tailwind-merge"
+  import { browser } from "$app/environment"
+  import { goto } from "$app/navigation"
+  import { resolve } from "$app/paths"
+  import { page } from "$app/state"
+  import LoginPattern from "$lib/assets/LoginPattern.svelte"
+  import { authClient } from "$lib/auth-client"
+  import LoadingIndicator from "$lib/components/LoadingIndicator.svelte"
+  import { loading } from "$lib/state/loading"
 
-type AuthFeedback = {
-  kind: "warning" | "error"
-  message: string
-  action?: "signup" | "signin"
-}
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-const session = authClient.useSession()
-
-let email = $state("")
-let password = $state("")
-let name = $state("")
-let isSignUp = $state(false)
-let isSubmitting = $state(false)
-let isSigningOut = $state(false)
-let signInFeedback = $state<AuthFeedback | null>(null)
-let signUpFeedback = $state<AuthFeedback | null>(null)
-
-const isBusy = $derived(isSubmitting || isSigningOut)
-
-const switchMode = (signUp: boolean) => {
-  isSignUp = signUp
-  signInFeedback = null
-  signUpFeedback = null
-}
-
-const handleSignIn = async (event: SubmitEvent) => {
-  event.preventDefault()
-  if (isBusy) return
-
-  const trimmedEmail = email.trim()
-  if (!trimmedEmail || !password) {
-    signInFeedback = {
-      kind: "warning",
-      message: "Please enter both your email and password.",
-    }
-    return
+  type AuthFeedback = {
+    kind: "warning" | "error"
+    message: string
+    action?: "signup" | "signin"
   }
 
-  if (!EMAIL_PATTERN.test(trimmedEmail)) {
-    signInFeedback = {
-      kind: "error",
-      message: "Please enter a valid email address.",
+  const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+  const session = authClient.useSession()
+
+  let email = $state("")
+  let password = $state("")
+  let name = $state("")
+  let isSignUp = $state(false)
+  let isSubmitting = $state(false)
+  let isSigningOut = $state(false)
+  let signInFeedback = $state<AuthFeedback | null>(null)
+  let signUpFeedback = $state<AuthFeedback | null>(null)
+
+  const isBusy = $derived(isSubmitting || isSigningOut)
+
+  const getRedirectTarget = (): "/" => {
+    const target = page.data.redirectTo
+    if (typeof target === "string" && target.startsWith("/") && !target.startsWith("//")) {
+      return target as "/"
     }
-    return
+    return "/"
   }
 
-  signInFeedback = null
-  isSubmitting = true
-  loading.setLoading(true, "Signing in...")
+  const switchMode = (signUp: boolean) => {
+    isSignUp = signUp
+    signInFeedback = null
+    signUpFeedback = null
+  }
 
-  try {
-    const result = await authClient.signIn.email({
-      email: trimmedEmail,
-      password,
-    })
+  const handleSignIn = async (event: SubmitEvent) => {
+    event.preventDefault()
+    if (isBusy) return
 
-    if (result.error) {
-      const code = result.error.code
-      if (code === "USER_NOT_FOUND") {
-        signInFeedback = {
-          kind: "warning",
-          message: "No account found with this email. Please sign up first.",
-          action: "signup",
-        }
-      } else if (code === "INVALID_EMAIL_OR_PASSWORD") {
-        signInFeedback = {
-          kind: "error",
-          message: "Incorrect email or password. Please try again.",
-        }
-      } else if (code === "INVALID_EMAIL") {
-        signInFeedback = {
-          kind: "error",
-          message: "Please enter a valid email address.",
-        }
-      } else {
-        signInFeedback = {
-          kind: "error",
-          message: result.error.message || "Unable to sign in. Please try again.",
-        }
+    const trimmedEmail = email.trim()
+    if (!trimmedEmail || !password) {
+      signInFeedback = {
+        kind: "warning",
+        message: "Please enter both your email and password.",
       }
       return
     }
 
-    await goto(page.data.redirectTo ?? "/")
-  } catch {
-    signInFeedback = {
-      kind: "error",
-      message: "Something went wrong while signing in. Please try again.",
-    }
-  } finally {
-    isSubmitting = false
-    loading.setLoading(false)
-  }
-}
-
-const handleSignUp = async (event: SubmitEvent) => {
-  event.preventDefault()
-  if (isBusy) return
-
-  const trimmedName = name.trim()
-  const trimmedEmail = email.trim()
-
-  if (!trimmedName || !trimmedEmail || !password) {
-    signUpFeedback = {
-      kind: "warning",
-      message: "Please fill in your name, email, and password.",
-    }
-    return
-  }
-
-  if (!EMAIL_PATTERN.test(trimmedEmail)) {
-    signUpFeedback = {
-      kind: "error",
-      message: "Please enter a valid email address.",
-    }
-    return
-  }
-
-  if (password.length < 8) {
-    signUpFeedback = {
-      kind: "warning",
-      message: "Password must be at least 8 characters long.",
-    }
-    return
-  }
-
-  signUpFeedback = null
-  isSubmitting = true
-  loading.setLoading(true, "Creating account...")
-
-  try {
-    const result = await authClient.signUp.email({
-      name: trimmedName,
-      email: trimmedEmail,
-      password,
-    })
-
-    if (result.error) {
-      const code = result.error.code
-      if (code === "USER_ALREADY_EXISTS" || code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") {
-        signUpFeedback = {
-          kind: "warning",
-          message: "An account with this email already exists. Please sign in instead.",
-          action: "signin",
-        }
-      } else if (code === "PASSWORD_TOO_SHORT") {
-        signUpFeedback = {
-          kind: "warning",
-          message: "Password is too short. Please use at least 8 characters.",
-        }
-      } else if (code === "INVALID_EMAIL") {
-        signUpFeedback = {
-          kind: "error",
-          message: "Please enter a valid email address.",
-        }
-      } else {
-        signUpFeedback = {
-          kind: "error",
-          message: result.error.message || "Unable to create account. Please try again.",
-        }
+    if (!EMAIL_PATTERN.test(trimmedEmail)) {
+      signInFeedback = {
+        kind: "error",
+        message: "Please enter a valid email address.",
       }
       return
     }
 
-    await goto(page.data.redirectTo ?? "/")
-  } catch {
-    signUpFeedback = {
-      kind: "error",
-      message: "Something went wrong while creating your account. Please try again.",
+    signInFeedback = null
+    isSubmitting = true
+    loading.setLoading(true, "Signing in...")
+
+    try {
+      const result = await authClient.signIn.email({
+        email: trimmedEmail,
+        password,
+      })
+
+      if (result.error) {
+        const code = result.error.code
+        if (code === "USER_NOT_FOUND") {
+          signInFeedback = {
+            kind: "warning",
+            message: "No account found with this email. Please sign up first.",
+            action: "signup",
+          }
+        } else if (code === "INVALID_EMAIL_OR_PASSWORD") {
+          signInFeedback = {
+            kind: "error",
+            message: "Incorrect email or password. Please try again.",
+          }
+        } else if (code === "INVALID_EMAIL") {
+          signInFeedback = {
+            kind: "error",
+            message: "Please enter a valid email address.",
+          }
+        } else {
+          signInFeedback = {
+            kind: "error",
+            message: result.error.message || "Unable to sign in. Please try again.",
+          }
+        }
+        return
+      }
+
+      await goto(resolve(getRedirectTarget()))
+    } catch {
+      signInFeedback = {
+        kind: "error",
+        message: "Something went wrong while signing in. Please try again.",
+      }
+    } finally {
+      isSubmitting = false
+      loading.setLoading(false)
     }
-  } finally {
-    isSubmitting = false
-    loading.setLoading(false)
   }
-}
 
-const handleSignOut = async () => {
-  if (isBusy) return
-  isSigningOut = true
-  loading.setLoading(true, "Signing out...")
-  try {
-    await authClient.signOut({})
-  } finally {
-    isSigningOut = false
-    loading.setLoading(false)
+  const handleSignUp = async (event: SubmitEvent) => {
+    event.preventDefault()
+    if (isBusy) return
+
+    const trimmedName = name.trim()
+    const trimmedEmail = email.trim()
+
+    if (!trimmedName || !trimmedEmail || !password) {
+      signUpFeedback = {
+        kind: "warning",
+        message: "Please fill in your name, email, and password.",
+      }
+      return
+    }
+
+    if (!EMAIL_PATTERN.test(trimmedEmail)) {
+      signUpFeedback = {
+        kind: "error",
+        message: "Please enter a valid email address.",
+      }
+      return
+    }
+
+    if (password.length < 8) {
+      signUpFeedback = {
+        kind: "warning",
+        message: "Password must be at least 8 characters long.",
+      }
+      return
+    }
+
+    signUpFeedback = null
+    isSubmitting = true
+    loading.setLoading(true, "Creating account...")
+
+    try {
+      const result = await authClient.signUp.email({
+        name: trimmedName,
+        email: trimmedEmail,
+        password,
+      })
+
+      if (result.error) {
+        const code = result.error.code
+        if (code === "USER_ALREADY_EXISTS" || code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") {
+          signUpFeedback = {
+            kind: "warning",
+            message: "An account with this email already exists. Please sign in instead.",
+            action: "signin",
+          }
+        } else if (code === "PASSWORD_TOO_SHORT") {
+          signUpFeedback = {
+            kind: "warning",
+            message: "Password is too short. Please use at least 8 characters.",
+          }
+        } else if (code === "INVALID_EMAIL") {
+          signUpFeedback = {
+            kind: "error",
+            message: "Please enter a valid email address.",
+          }
+        } else {
+          signUpFeedback = {
+            kind: "error",
+            message: result.error.message || "Unable to create account. Please try again.",
+          }
+        }
+        return
+      }
+
+      await goto(resolve(getRedirectTarget()))
+    } catch {
+      signUpFeedback = {
+        kind: "error",
+        message: "Something went wrong while creating your account. Please try again.",
+      }
+    } finally {
+      isSubmitting = false
+      loading.setLoading(false)
+    }
   }
-}
 
-if (browser && page.url.searchParams.get("verifyEmail")) {
-  void tick().then(() => {
-    toast.success("Email sent, please check your inbox!", {
-      position: "top-left",
-      classes: {
-        toast: "bg-neutral-700/20 text-white border-gray-400/10",
-      },
+  const handleSignOut = async () => {
+    if (isBusy) return
+    isSigningOut = true
+    loading.setLoading(true, "Signing out...")
+    try {
+      await authClient.signOut({})
+    } finally {
+      isSigningOut = false
+      loading.setLoading(false)
+    }
+  }
+
+  if (browser && page.url.searchParams.get("verifyEmail")) {
+    void tick().then(() => {
+      toast.success("Email sent, please check your inbox!", {
+        position: "top-left",
+        classes: {
+          toast: "bg-neutral-700/20 text-white border-gray-400/10",
+        },
+      })
     })
-  })
-}
+  }
 </script>
 
 <div class="flex overflow-hidden relative w-full h-full">
-  <LoginPattern
-    class="object-cover fixed top-0 right-0 min-w-full min-h-full bg-white z-5"
-  />
+  <LoginPattern class="object-cover fixed top-0 right-0 min-w-full min-h-full bg-white z-5" />
   <div
     aria-label="Slate cover background"
     class="absolute left-0 top-0 z-10 flex h-[275%] w-[150%] translate-x-[-70%] translate-y-[-28%] rotate-30 items-center bg-neutral-950 md:translate-y-[-15%] md:rotate-11"
   ></div>
-  <div
-    class="h-dvh z-20 flex w-full items-center justify-center md:ml-[15%] md:w-[22rem]"
-  >
+  <div class="h-dvh z-20 flex w-full items-center justify-center md:ml-[15%] md:w-[22rem]">
     <div class="flex flex-col justify-center items-center w-80 text-xl">
-      <h2
-        class="flex items-center mb-8 space-x-2 text-3xl font-light text-neutral-600"
-      >
+      <h2 class="flex items-center mb-8 space-x-2 text-3xl font-light text-neutral-600">
         <svg
           class="text-white rounded-md size-12"
           width="250"
@@ -251,9 +254,7 @@ if (browser && page.url.searchParams.get("verifyEmail")) {
       <div class="flip-card m-8 w-full">
         <div class="flip-card-inner" class:flipped={isSignUp}>
           <!-- Front side - Sign In -->
-          <div
-            class="flip-card-front flex flex-col gap-2 p-6 w-full bg-white rounded shadow-lg"
-          >
+          <div class="flip-card-front flex flex-col gap-2 p-6 w-full bg-white rounded shadow-lg">
             {#if !$session.data}
               <form
                 novalidate
@@ -291,7 +292,7 @@ if (browser && page.url.searchParams.get("verifyEmail")) {
                       "flex items-start gap-2 rounded-sm border px-3 py-2 text-xs leading-relaxed",
                       signInFeedback.kind === "warning"
                         ? "border-amber-300 bg-amber-50 text-amber-900"
-                        : "border-red-300 bg-red-50 text-red-800",
+                        : "border-red-300 bg-red-50 text-red-800"
                     )}
                   >
                     <svg
@@ -368,13 +369,9 @@ if (browser && page.url.searchParams.get("verifyEmail")) {
           </div>
 
           <!-- Back side - Sign Up -->
-          <div
-            class="flip-card-back flex flex-col gap-2 p-6 w-full bg-white rounded shadow-lg"
-          >
+          <div class="flip-card-back flex flex-col gap-2 p-6 w-full bg-white rounded shadow-lg">
             {#if !$session.data}
-              <h3 class="text-xl font-medium text-neutral-900 mb-2">
-                Create Account
-              </h3>
+              <h3 class="text-xl font-medium text-neutral-900 mb-2">Create Account</h3>
               <form
                 novalidate
                 onsubmit={handleSignUp}
@@ -423,7 +420,7 @@ if (browser && page.url.searchParams.get("verifyEmail")) {
                       "flex items-start gap-2 rounded-sm border px-3 py-2 text-xs leading-relaxed",
                       signUpFeedback.kind === "warning"
                         ? "border-amber-300 bg-amber-50 text-amber-900"
-                        : "border-red-300 bg-red-50 text-red-800",
+                        : "border-red-300 bg-red-50 text-red-800"
                     )}
                   >
                     <svg
