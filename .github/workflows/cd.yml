@@ -29,11 +29,10 @@ jobs:
     steps:
       - name: Check Azure deployment configuration
         env:
-          AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
           AZURE_WEBAPP_PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
         run: |
-          if [[ -z "$AZURE_WEBAPP_NAME" || -z "$AZURE_WEBAPP_PUBLISH_PROFILE" ]]; then
-            echo "::error::Set the AZURE_WEBAPP_NAME Actions variable and the AZURE_WEBAPP_PUBLISH_PROFILE Actions secret."
+          if [[ -z "$AZURE_WEBAPP_PUBLISH_PROFILE" ]]; then
+            echo "::error::Set the AZURE_WEBAPP_PUBLISH_PROFILE Actions secret."
             exit 1
           fi
       - uses: actions/checkout@v6
@@ -62,6 +61,5 @@ jobs:
       - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
         with:
-          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
           publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
           package: ${{ runner.temp }}/deploy-web.zip
