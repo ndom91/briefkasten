@@ -9,49 +9,43 @@
 >
 > If you were using the cloud instance, all of your data has been migrated to the new instance available at the same URL as before.
 
-## 🚀 Getting Started
+## Run locally
 
-This is setup as a monorepo with **(1)** `apps/web` being a SvelteKit web application and **(2)** `apps/backend` being a Hono-based API. There are npm scripts in the root `package.json` to control most things.
+Briefkasten is a monorepo with a SvelteKit web app in `apps/web` and a Hono API worker in `apps/backend`. Use Node.js 24, pnpm 11.6.0, and PostgreSQL. The API worker also needs an S3-compatible object store for bookmark screenshots.
 
-1. Clone the repository
+1. Clone the repository and install dependencies from the root.
 
-```sh
-$ git clone git@github.com:ndom91/briefkasten.git && cd briefkasten
-```
+   ```sh
+   git clone https://github.com/ervinaanggraini/briefkasten.git
+   cd briefkasten
+   pnpm install --frozen-lockfile
+   ```
 
-2. Install dependencies
+2. Create each app's environment file.
 
-```sh
-$ pnpm install
-```
+   ```sh
+   cp -n apps/web/.env.example apps/web/.env
+   cp -n apps/backend/.env.example apps/backend/.env
+   openssl rand -base64 33
+   ```
 
-This will install the dependencies for both apps.
+   - Create an empty PostgreSQL database for a new setup and set `DATABASE_URL` in both files. A local connection string might look like `postgresql://postgres:postgres@localhost:5432/briefkasten`.
+   - Set `BETTER_AUTH_SECRET` to the generated value in both files. Set `BETTER_AUTH_URL=http://localhost:3000` in both and `ORIGIN=http://localhost:3000` in the web file.
+   - Set `PUBLIC_WORKER_URL=http://localhost:8000` in the web file and `PORT=8000` in the backend file. Configure `BUCKET_NAME`, `BUCKET_ACCESS_KEY`, `BUCKET_SECRET_KEY`, `BUCKET_URL`, and `BUCKET_PUBLIC_URL` for the backend.
+   - To work on the web app by itself, set `PUBLIC_WORKER_URL=` and use `pnpm dev:web`. Screenshot generation and feed jobs require the worker.
 
-3. Both `web` and `backend` need separate `.env` files. Copy both `/apps/{web,backend}/.env.example` files to `.env`, and open them with your favorite text editor to fill in your environment variables.
+3. Apply the migrations, generate both Prisma clients, and start development.
 
-```sh
-$ cd apps/web && cp .env.example .env
-$ cd apps/backend && cp .env.example .env
-```
+   ```sh
+   pnpm db:deploy
+   pnpm db:generate
+   pnpm dev
+   ```
 
-In these environment variable files, make sure to at least fill in the `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `PUBLIC_WORKER_URL` and one [Better Auth](https://www.better-auth.com) authentication provider, so for example `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`. The rest of the environment variables depend on the services / features you want to use.
-
-4. Start the server!
-
-```sh
-// First time only; create the schema by applying the migrations
-$ pnpm db:deploy
-
-// dev
-$ pnpm dev
-
-// prod
-$ pnpm build
-$ pnpm start
-```
+   Open `http://localhost:3000` and create an account with email and password. For a production build, run `pnpm build` and then `pnpm start`.
 
 > [!NOTE]
-> `pnpm db:deploy` runs `prisma migrate deploy` against a **fresh** database. If you are upgrading an existing database whose schema already matches (e.g. a previous v2 instance), baseline it instead with `pnpm --filter sveltekasten-web exec prisma migrate resolve --applied 0_init` so the migration is recorded without re-running the DDL. For quick local iteration you can still use `pnpm db:push` to sync `schema.prisma` directly.
+> If your existing database already has the `0_init` schema and is missing Prisma migration history, run `pnpm --filter sveltekasten-web exec prisma migrate resolve --applied 0_init` once before `pnpm db:deploy`. The deploy command applies any pending migrations.
 
 ## 🐋 Docker
 
@@ -80,24 +74,66 @@ docker compose -f docker-compose.local-dev.yml up -d
 
 4. Initialize the database
 
-On first run you need to create the schema. The web container ships without the Prisma CLI, so apply the baseline migration directly to Postgres. If you started the bundled `database` container from `docker-compose.storage.yml`:
+For a fresh database in the bundled `database` container, apply the SQL migrations in order.
 
 ```sh
-docker compose exec -T database \
-  psql -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-briefkasten} \
-  < apps/web/prisma/migrations/0_init/migration.sql
+for migration in apps/web/prisma/migrations/*/migration.sql; do
+  docker compose -f docker-compose.yml -f docker-compose.storage.yml exec -T database \
+    psql -v ON_ERROR_STOP=1 -U "${POSTGRES_USER:-postgres}" -d "${POSTGRES_DB:-briefkasten}" \
+    < "$migration" || break
+done
 ```
 
-If you use an external / managed database instead, apply the same baseline from a checkout of this repo:
+For an existing database initialized by this SQL loop, record each applied migration with Prisma's `migrate resolve --applied`. For a database accessible from the host, set the connection string in `apps/web/.env` and run `pnpm db:deploy` from the checkout to apply and track migrations.
 
-```sh
-psql "$DATABASE_URL" -f apps/web/prisma/migrations/0_init/migration.sql
-# or, with the repo's dependencies installed: pnpm db:deploy
-```
+## Contributing
 
-## 👷 Contributing
+### Develop a feature
 
-This project is open to all contributions. Please stick to the repo settings and I'll be happy to take a look at your issue / PR!
+1. Update `main` and branch from it.
+
+   ```sh
+   git switch main
+   git pull --ff-only
+   git switch -c feat/short-description
+   ```
+
+2. Implement the feature in the web app or API worker as appropriate. If it changes a shared Prisma model, update both schema files and add the migration under `apps/web/prisma/migrations`. Run `pnpm db:generate` after editing the schemas.
+3. Test the changed behavior locally and run the relevant checks from the root.
+
+   ```sh
+   pnpm lint
+   pnpm format:check
+   pnpm --filter sveltekasten-web check
+   pnpm --filter sveltekasten-backend test:coverage
+   python3 -m unittest discover -s .github/scripts/tests
+   pnpm build
+   ```
+
+### Open a pull request
+
+1. Stage and commit your changes.
+
+   ```sh
+   git add path/to/changed-file
+   git commit -m "Add a short description of the change"
+   ```
+
+2. If you have push access to the project repository, push the feature branch to `origin`.
+
+   ```sh
+   git push -u origin feat/short-description
+   ```
+
+   Otherwise, create a fork on GitHub, add it as a remote, and push to it.
+
+   ```sh
+   git remote add fork https://github.com/YOUR-USERNAME/briefkasten.git
+   git push -u fork feat/short-description
+   ```
+
+3. On GitHub, open a pull request from your feature branch into `ervinaanggraini/briefkasten:main`. Describe what changed and how you tested it. Include screenshots for UI changes and migration steps for schema changes.
+4. Review the GitHub Actions results and address reviewer feedback by pushing more commits to the same branch.
 
 ## 📝 License
 
