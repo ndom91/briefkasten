@@ -1,0 +1,67 @@
+name: CD
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+env:
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+
+jobs:
+  deploy:
+    name: Deploy to Azure
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PUBLIC_WORKER_URL: ${{ vars.PUBLIC_WORKER_URL }}
+      EDGE_AI_KEY: ${{ secrets.EDGE_AI_KEY }}
+    steps:
+      - name: Check Azure deployment configuration
+        env:
+          AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+          AZURE_WEBAPP_PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+        run: |
+          if [[ -z "$AZURE_WEBAPP_NAME" || -z "$AZURE_WEBAPP_PUBLISH_PROFILE" ]]; then
+            echo "::error::Set the AZURE_WEBAPP_NAME Actions variable and the AZURE_WEBAPP_PUBLISH_PROFILE Actions secret."
+            exit 1
+          fi
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Generate Prisma client and build web app
+        run: |
+          pnpm --filter sveltekasten-web db:generate
+          pnpm --filter sveltekasten-web build
+      - name: Package web app for Azure
+        env:
+          npm_config_node_linker: hoisted
+        run: |
+          pnpm deploy --legacy --filter=sveltekasten-web --prod "$RUNNER_TEMP/deploy-web"
+          rm -rf "$RUNNER_TEMP/deploy-web/build" "$RUNNER_TEMP/deploy-web/src" "$RUNNER_TEMP/deploy-web/tests"
+          cp -r apps/web/build "$RUNNER_TEMP/deploy-web/build"
+          (cd "$RUNNER_TEMP/deploy-web" && zip -qr "$RUNNER_TEMP/deploy-web.zip" .)
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: ${{ runner.temp }}/deploy-web.zip
