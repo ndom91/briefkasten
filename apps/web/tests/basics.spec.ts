@@ -7,9 +7,11 @@ test('has title "Briefkasten"', async ({ page }) => {
   await expect(page).toHaveTitle(/Briefkasten/)
 })
 
-test("has auth providers available", async ({ page }) => {
-  await page.goto(process.env.PW_URL ?? "http://localhost:3000")
+test("offers email and password sign-in", async ({ page }) => {
+  await page.goto(new URL("/login", process.env.PW_URL ?? "http://localhost:3000").href)
 
-  // Expects page to NOT have "No providers found" warning
-  await expect(page.getByText("No Auth.js Providers found")).not.toBeVisible()
+  await expect(page.locator('input[name="email"][type="email"]').first()).toBeVisible()
+  await expect(page.locator('input[autocomplete="current-password"]')).toBeVisible()
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: /continue with (github|google)/i })).toHaveCount(0)
 })

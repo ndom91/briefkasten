@@ -33,7 +33,7 @@
 | 📥 **Import and export**   | Import HTML bookmarks from Chrome or Pocket and export your collection from Settings.                                                |
 | 🎧 **Reading tools**       | Try experimental article summarization and text-to-speech. Settings let you choose browser-based or server-side speech generation.   |
 | ⌨️ **Keyboard navigation** | Open Quick Add, search, or jump to the bookmarks and feeds views without leaving the keyboard.                                       |
-| 🔐 **Accounts**            | Sign up with email and password, or configure GitHub and Google OAuth for your instance.                                             |
+| 🔐 **Accounts**            | Sign up and sign in with email and password.                                                                                         |
 
 ## 🖼️ Preview
 
@@ -123,7 +123,6 @@ BUCKET_PUBLIC_URL=https://images.example.com/briefkasten-screenshots
 | `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`                                                | Match these across both apps. Use the web URL that the browser actually loads, including its scheme and port. Set the web app's `ORIGIN` to the same URL.                                                                                                                    |
 | `PUBLIC_WORKER_URL`                                                                    | Use a worker URL reachable from the browser and the web server. Match it to the configured worker port in local development. Leave this key present with an empty value for web-only development.                                                                            |
 | `BUCKET_URL`, `BUCKET_PUBLIC_URL`                                                      | Use the provider's S3 API endpoint for `BUCKET_URL` and the public base URL of a dedicated screenshot bucket for `BUCKET_PUBLIC_URL`. The worker appends the object path to the public base URL, and the image proxy reads it without credentials.                           |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Fill in the web variables for each OAuth provider you want to use. Email and password sign-in works with these fields empty.                                                                                                                                                 |
 | `EDGE_AI_KEY`                                                                          | Keep the key present in the web file. Set a value only when configuring server-side text-to-speech.                                                                                                                                                                          |
 
 ### 4. Initialize the database
