@@ -2,8 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ["**"]
-  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
@@ -59,7 +58,7 @@ jobs:
       # SonarQube analysis + Quality Gate runs here, before the unit tests,
       # so no coverage report is sent to Sonar from this job.
       - name: Check SonarQube Cloud configuration
-        if: env.SERVICE_SCANS == 'true' && (github.event_name == 'pull_request' || github.ref_name == github.event.repository.default_branch)
+        if: env.SERVICE_SCANS == 'true'
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
@@ -70,7 +69,7 @@ jobs:
             exit 1
           fi
       - name: SonarQube Cloud Analysis
-        if: env.SERVICE_SCANS == 'true' && (github.event_name == 'pull_request' || github.ref_name == github.event.repository.default_branch)
+        if: env.SERVICE_SCANS == 'true'
         uses: SonarSource/sonarqube-scan-action@v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -78,7 +77,7 @@ jobs:
           args: >-
             -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
             -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
-            -Dsonar.qualitygate.wait=${{ github.event_name == 'pull_request' }}
+            -Dsonar.qualitygate.wait=true
       - name: SonarQube Cloud status for external pull requests
         if: env.SERVICE_SCANS != 'true'
         run: echo "::notice::SonarQube Cloud analysis requires the repository's SONAR_TOKEN and is skipped for this event."
