@@ -151,7 +151,7 @@ jobs:
         if: env.SERVICE_SCANS == 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
-          curl -fsSL "https://github.com/snyk/cli/releases/download/v1.1309.0/snyk-linux" -o "$RUNNER_TEMP/bin/snyk"
+          curl --proto '=https' --tlsv1.2 -fsSL "https://github.com/snyk/cli/releases/download/v1.1309.0/snyk-linux" -o "$RUNNER_TEMP/bin/snyk"
           echo "4802579c2818938a2f4849d270df1139f310104286a8a5c6305328a3c2eb9e1c  $RUNNER_TEMP/bin/snyk" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/bin/snyk"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
