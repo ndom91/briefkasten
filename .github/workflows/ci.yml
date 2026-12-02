@@ -37,26 +37,24 @@ jobs:
       - name: Install dependencies
         id: install
         run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Biome lint
+      - name: ESLint
         run: |
           base="$(bash .github/scripts/ci-base.sh)"
           base="${base:-$(git hash-object -t tree -w /dev/null)}"
-          git diff --name-only --diff-filter=ACMRT -z "$base" HEAD -- \
-            '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.tsx' '*.svelte' '*.json' '*.jsonc' '*.css' > "$RUNNER_TEMP/biome-files"
-          mapfile -d '' -t files < "$RUNNER_TEMP/biome-files"
+          git diff --name-only --diff-filter=ACMRT -z "$base" HEAD --             '*.js' '*.mjs' '*.cjs' '*.ts' '*.svelte' > "$RUNNER_TEMP/lint-files"
+          mapfile -d '' -t files < "$RUNNER_TEMP/lint-files"
           if (( ${#files[@]} )); then
-            pnpm exec biome lint --no-errors-on-unmatched "${files[@]}"
+            pnpm exec eslint --no-warn-ignored --max-warnings 0 "${files[@]}"
           fi
-      - name: Biome format
+      - name: Prettier
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           base="$(bash .github/scripts/ci-base.sh)"
           base="${base:-$(git hash-object -t tree -w /dev/null)}"
-          git diff --name-only --diff-filter=ACMRT -z "$base" HEAD -- \
-            '*.js' '*.mjs' '*.cjs' '*.jsx' '*.ts' '*.tsx' '*.svelte' '*.json' '*.jsonc' '*.css' > "$RUNNER_TEMP/biome-files"
-          mapfile -d '' -t files < "$RUNNER_TEMP/biome-files"
+          git diff --name-only --diff-filter=ACMRT -z "$base" HEAD --             '*.js' '*.mjs' '*.cjs' '*.ts' '*.svelte' '*.json' '*.css' > "$RUNNER_TEMP/format-files"
+          mapfile -d '' -t files < "$RUNNER_TEMP/format-files"
           if (( ${#files[@]} )); then
-            pnpm exec biome format --no-errors-on-unmatched "${files[@]}"
+            pnpm exec prettier --check --ignore-unknown "${files[@]}"
           fi
       # SonarQube analysis + Quality Gate runs here, before the unit tests,
       # so no coverage report is sent to Sonar from this job.

@@ -12,6 +12,8 @@ export default [
       "**/.svelte-kit/**",
       "**/.vercel/**",
       "**/coverage/**",
+      "**/prisma-client/**",
+      "**/generated/**",
     ],
   },
   js.configs.recommended,
@@ -32,7 +34,7 @@ export default [
       parserOptions: { parser: tseslint.parser },
     },
     rules: {
-      // Same relaxations as the Biome override for Svelte files in biome.json.
+      // Svelte files use runes and props that these rules misreport as unused.
       "no-unused-vars": "off",
       "@typescript-eslint/no-unused-vars": "off",
       "prefer-const": "off",
