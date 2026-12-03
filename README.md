@@ -176,6 +176,7 @@ flowchart LR
 | [`apps/backend/`](apps/backend)                                                         | Hono API, screenshot capture with Playwright Chromium, image proxying, and RSS processing                   |
 | [`apps/web/prisma/`](apps/web/prisma) and [`apps/backend/prisma/`](apps/backend/prisma) | Separate Prisma schemas and generated clients for the shared database. The web package owns the migrations. |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml)                                  | CI workflow for pushes to `main`, covering code quality, build and tests, and security scans                |
+| [`.github/workflows/cd.yml`](.github/workflows/cd.yml)                                  | CD workflow that deploys the web app to Azure after CI succeeds on `main` (or via manual dispatch)          |
 
 ## ⌨️ Keyboard shortcuts
 
