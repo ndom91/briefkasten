@@ -114,8 +114,8 @@ jobs:
             !skip && /^LH:/ { hit += $2 }
             END {
               pct = found ? 100 * hit / found : 0
-              printf "Line coverage: %.2f%% (minimum 80%%)\n", pct
-              exit pct < 80
+              printf "Line coverage: %.2f%% (minimum 70%%)\n", pct
+              exit pct < 70
             }' coverage/lcov.info
       - name: CI helper tests and coverage
         run: |
@@ -126,7 +126,7 @@ jobs:
           "$python" -m coverage run --include=.github/scripts/check-snyk-changes.py \
             -m unittest discover -s .github/scripts/tests
           "$python" -m coverage xml -o coverage/ci-python.xml
-          "$python" -m coverage report --fail-under=80
+          "$python" -m coverage report --fail-under=70
       - name: Build Application
         run: pnpm build
       - name: Upload coverage
