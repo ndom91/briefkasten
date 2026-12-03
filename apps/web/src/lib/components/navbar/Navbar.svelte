@@ -1,45 +1,46 @@
 <script lang="ts">
-import { ModeWatcher } from "mode-watcher"
-import { useDebounce } from "runed"
-import { invalidate } from "$app/navigation"
-import { AudioPlayer } from "$lib/components/audio-player"
-import KeyboardIndicator from "$lib/components/KeyboardIndicator.svelte"
-import { Breadcrumbs, QuickAddForm } from "$lib/components/navbar"
-import { Button } from "$lib/components/ui/button"
-import * as Popover from "$lib/components/ui/popover"
-import * as Tooltip from "$lib/components/ui/tooltip"
-import { useInterface } from "$lib/state/ui.svelte"
-import { cn } from "$lib/utils"
-import { isEditableTarget } from "$lib/utils/keyboard"
+  import { ModeWatcher } from "mode-watcher"
+  import { useDebounce } from "runed"
+  import { invalidate } from "$app/navigation"
+  import { AudioPlayer } from "$lib/components/audio-player"
+  import KeyboardIndicator from "$lib/components/KeyboardIndicator.svelte"
+  import { Breadcrumbs, QuickAddForm } from "$lib/components/navbar"
+  import ThemeToggle from "$lib/components/navbar/ThemeToggle.svelte"
+  import { Button } from "$lib/components/ui/button"
+  import * as Popover from "$lib/components/ui/popover"
+  import * as Tooltip from "$lib/components/ui/tooltip"
+  import { useInterface } from "$lib/state/ui.svelte"
+  import { cn } from "$lib/utils"
+  import { isEditableTarget } from "$lib/utils/keyboard"
 
-const { showSearch = true, showQuickAdd = true, showSidebar = true } = $props()
-const ui = useInterface()
-let searchInputEl = $state<HTMLInputElement>()
+  const { showSearch = true, showQuickAdd = true, showSidebar = true } = $props()
+  const ui = useInterface()
+  let searchInputEl = $state<HTMLInputElement>()
 
-const handleKeyDown = (event: KeyboardEvent) => {
-  if (event.repeat || isEditableTarget(event.target)) {
-    return
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (event.repeat || isEditableTarget(event.target)) {
+      return
+    }
+
+    if (event.altKey && event.key === "n") {
+      event.preventDefault()
+      ui.toggleQuickAdd()
+    }
+    if (event.key === "/") {
+      event.preventDefault()
+      searchInputEl?.focus()
+    }
   }
 
-  if (event.altKey && event.key === "n") {
-    event.preventDefault()
-    ui.toggleQuickAdd()
+  const handleSearchInput = async (event: KeyboardEvent) => {
+    const query = (event.target as HTMLInputElement).value
+    // Reset when deleting query
+    if (ui.searchQuery !== "" && query === "") {
+      await invalidate("app:feeds")
+      await invalidate("app:bookmarks")
+    }
+    ui.searchQuery = query
   }
-  if (event.key === "/") {
-    event.preventDefault()
-    searchInputEl?.focus()
-  }
-}
-
-const handleSearchInput = async (event: KeyboardEvent) => {
-  const query = (event.target as HTMLInputElement).value
-  // Reset when deleting query
-  if (ui.searchQuery !== "" && query === "") {
-    await invalidate("app:feeds")
-    await invalidate("app:bookmarks")
-  }
-  ui.searchQuery = query
-}
 </script>
 
 <svelte:window onkeydown={handleKeyDown} />
@@ -86,6 +87,7 @@ const handleSearchInput = async (event: KeyboardEvent) => {
         <KeyboardIndicator key="/" class="absolute right-3 top-2 hidden text-xs md:block" />
       </div>
     {/if}
+    <ThemeToggle />
     {#if showQuickAdd}
       <Popover.Root bind:open={ui.quickAddOpen}>
         <Popover.Trigger>
@@ -100,7 +102,7 @@ const handleSearchInput = async (event: KeyboardEvent) => {
                 variant="outline"
                 class={cn(
                   ui.quickAddOpen ? "ring-2 ring-zinc-400" : "",
-                  "p-0 rounded-full size-11 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-900",
+                  "p-0 rounded-full size-11 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-900"
                 )}
               >
                 <svg
@@ -134,65 +136,65 @@ const handleSearchInput = async (event: KeyboardEvent) => {
         class="rounded-full transition-[box-shadow] duration-200 focus-within:outline-none focus-within:ring-2 focus-within:ring-zinc-300 dark:focus-within:ring-zinc-800"
       >
         <Tooltip.Provider>
-        <Tooltip.Root>
-          <Tooltip.Trigger>
-            {#snippet child({ props })}
-            <Button
-              {...props}
-              variant="outline"
-              aria-label="Toggle metadata sidebar"
-              aria-pressed={ui.metadataSidebarOpen}
-              class={cn(
-                ui.metadataSidebarOpen ? "ring-2 ring-zinc-400" : "",
-                "p-0 rounded-full size-11 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-900",
-              )}
-              onclick={() => ui.toggleMetadataSidebar()}
-            >
-              {#if ui.metadataSidebarOpen}
-                <svg
-                  class="size-5"
-                  data-slot="icon"
-                  fill="none"
-                  aria-label="Metadata Sidebar"
-                  stroke-width="1.5"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  xmlns="http://www.w3.org/2000/svg"
-                  aria-hidden="true"
+          <Tooltip.Root>
+            <Tooltip.Trigger>
+              {#snippet child({ props })}
+                <Button
+                  {...props}
+                  variant="outline"
+                  aria-label="Toggle metadata sidebar"
+                  aria-pressed={ui.metadataSidebarOpen}
+                  class={cn(
+                    ui.metadataSidebarOpen ? "ring-2 ring-zinc-400" : "",
+                    "p-0 rounded-full size-11 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                  )}
+                  onclick={() => ui.toggleMetadataSidebar()}
                 >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"
-                  ></path>
-                </svg>
-              {:else}
-                <svg
-                  class="size-5"
-                  data-slot="icon"
-                  fill="none"
-                  stroke-width="1.5"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  xmlns="http://www.w3.org/2000/svg"
-                  aria-hidden="true"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0 3 3m-3-3h12.75"
-                  ></path>
-                </svg>
-              {/if}
-            </Button>
-            {/snippet}
-          </Tooltip.Trigger>
-          <Tooltip.Content>
-            <p class="flex items-center justify-center">
-              Toggle Sidebar <KeyboardIndicator key="]" class="ml-2 text-xs" />
-            </p>
-          </Tooltip.Content>
-        </Tooltip.Root>
+                  {#if ui.metadataSidebarOpen}
+                    <svg
+                      class="size-5"
+                      data-slot="icon"
+                      fill="none"
+                      aria-label="Metadata Sidebar"
+                      stroke-width="1.5"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                      xmlns="http://www.w3.org/2000/svg"
+                      aria-hidden="true"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"
+                      ></path>
+                    </svg>
+                  {:else}
+                    <svg
+                      class="size-5"
+                      data-slot="icon"
+                      fill="none"
+                      stroke-width="1.5"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                      xmlns="http://www.w3.org/2000/svg"
+                      aria-hidden="true"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0 3 3m-3-3h12.75"
+                      ></path>
+                    </svg>
+                  {/if}
+                </Button>
+              {/snippet}
+            </Tooltip.Trigger>
+            <Tooltip.Content>
+              <p class="flex items-center justify-center">
+                Toggle Sidebar <KeyboardIndicator key="]" class="ml-2 text-xs" />
+              </p>
+            </Tooltip.Content>
+          </Tooltip.Root>
         </Tooltip.Provider>
       </div>
     {/if}
