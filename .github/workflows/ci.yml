@@ -1,0 +1,263 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+  BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+  REF_NAME: ${{ github.ref_name }}
+  # Forks and Dependabot PRs can run every check that does not require a secret.
+  SERVICE_SCANS: ${{ github.actor != 'dependabot[bot]' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
+
+jobs:
+  # Pipeline order: code-quality -> build-and-test -> security -> ci-result.
+  # If a job fails, every job that needs it is skipped; ci-result always runs
+  # and turns the whole run red.
+  code-quality:
+    name: Code Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install dependencies
+        id: install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: ESLint
+        run: |
+          base="$(bash .github/scripts/ci-base.sh)"
+          base="${base:-$(git hash-object -t tree -w /dev/null)}"
+          git diff --name-only --diff-filter=ACMRT -z "$base" HEAD --             '*.js' '*.mjs' '*.cjs' '*.ts' '*.svelte' > "$RUNNER_TEMP/lint-files"
+          mapfile -d '' -t files < "$RUNNER_TEMP/lint-files"
+          if (( ${#files[@]} )); then
+            pnpm exec eslint --no-warn-ignored --max-warnings 0 "${files[@]}"
+          fi
+      - name: Prettier
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          base="$(bash .github/scripts/ci-base.sh)"
+          base="${base:-$(git hash-object -t tree -w /dev/null)}"
+          git diff --name-only --diff-filter=ACMRT -z "$base" HEAD --             '*.js' '*.mjs' '*.cjs' '*.ts' '*.svelte' '*.json' '*.css' > "$RUNNER_TEMP/format-files"
+          mapfile -d '' -t files < "$RUNNER_TEMP/format-files"
+          if (( ${#files[@]} )); then
+            pnpm exec prettier --check --ignore-unknown "${files[@]}"
+          fi
+      # SonarQube static analysis + Quality Gate runs before build-and-test
+      # (Quality Gate in SonarCloud should exclude the Coverage condition).
+      - name: Check SonarQube Cloud configuration
+        if: env.SERVICE_SCANS == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+        run: |
+          if [[ -z "$SONAR_TOKEN" || -z "$SONAR_ORGANIZATION" || -z "$SONAR_PROJECT_KEY" ]]; then
+            echo "::error::Set the SONAR_TOKEN Actions secret and the SONAR_ORGANIZATION and SONAR_PROJECT_KEY Actions variables."
+            exit 1
+          fi
+      - name: SonarQube Cloud Analysis
+        if: env.SERVICE_SCANS == 'true'
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >-
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.qualitygate.wait=true
+      - name: SonarQube Cloud status for external pull requests
+        if: env.SERVICE_SCANS != 'true'
+        run: echo "::notice::SonarQube Cloud analysis requires the repository's SONAR_TOKEN and is skipped for this event."
+
+  build-and-test:
+    name: Build & Testing
+    needs: code-quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PUBLIC_WORKER_URL: http://localhost:8000
+      EDGE_AI_KEY: ""
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Generate Prisma clients
+        run: pnpm db:generate
+      - name: Unit Test & Coverage
+        run: |
+          pnpm --filter sveltekasten-backend test:coverage
+          sed -i 's|^SF:src/|SF:apps/backend/src/|' coverage/lcov.info
+          test -s coverage/lcov.info
+          awk -F: '/^SF:/ { skip = /prisma-client/ }
+            !skip && /^LF:/ { found += $2 }
+            !skip && /^LH:/ { hit += $2 }
+            END {
+              pct = found ? 100 * hit / found : 0
+              printf "Line coverage: %.2f%% (minimum 80%%)\n", pct
+              exit pct < 80
+            }' coverage/lcov.info
+      - name: CI helper tests and coverage
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ci-python"
+          python="$RUNNER_TEMP/ci-python/bin/python"
+          "$python" -m pip install coverage==7.10.7
+          export COVERAGE_FILE="$RUNNER_TEMP/ci-python.coverage"
+          "$python" -m coverage run --include=.github/scripts/check-snyk-changes.py \
+            -m unittest discover -s .github/scripts/tests
+          "$python" -m coverage xml -o coverage/ci-python.xml
+          "$python" -m coverage report --fail-under=80
+      - name: Build Application
+        run: pnpm build
+      - name: Upload coverage
+        uses: actions/upload-artifact@v6
+        with:
+          name: unit-test-coverage
+          path: |
+            coverage/lcov.info
+            coverage/ci-python.xml
+          if-no-files-found: error
+
+  security:
+    name: Security Scanning
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        id: checkout
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: env.SERVICE_SCANS == 'true'
+      - uses: actions/setup-node@v6
+        if: env.SERVICE_SCANS == 'true'
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Install Snyk CLI
+        id: snyk
+        if: env.SERVICE_SCANS == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl --proto '=https' --tlsv1.2 --retry 3 --retry-all-errors -fsSL "https://github.com/snyk/cli/releases/download/v1.1309.0/snyk-linux" -o "$RUNNER_TEMP/bin/snyk"
+          echo "4802579c2818938a2f4849d270df1139f310104286a8a5c6305328a3c2eb9e1c  $RUNNER_TEMP/bin/snyk" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/snyk"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Snyk Dependency Scan
+        if: env.SERVICE_SCANS == 'true'
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          if [[ -z "$SNYK_TOKEN" ]]; then
+            echo "::error::Set the SNYK_TOKEN Actions secret to run Snyk scans."
+            exit 1
+          fi
+          base="$(bash .github/scripts/ci-base.sh)"
+          if [[ -z "$base" ]]; then
+            echo "::error::Could not resolve the baseline for Snyk Open Source."
+            exit 1
+          fi
+          if git diff --quiet "$base" HEAD --; then
+            exit 0
+          fi
+
+          scan() {
+            local status=0
+            (cd "$1" && snyk test --all-projects --dev --fail-fast --json) > "$2" || status=$?
+            if (( status > 1 )); then
+              echo "::error::Snyk Open Source could not complete the $3 scan (exit $status)."
+              return "$status"
+            fi
+          }
+
+          baseline="$RUNNER_TEMP/snyk-baseline"
+          git worktree add --detach "$baseline" "$base"
+          trap 'git worktree remove "$baseline"' EXIT
+          scan "$baseline" "$RUNNER_TEMP/snyk-base.json" baseline
+          scan "$GITHUB_WORKSPACE" "$RUNNER_TEMP/snyk-current.json" current
+          python3 .github/scripts/check-snyk-changes.py dependencies \
+            "$RUNNER_TEMP/snyk-base.json" "$baseline" "$RUNNER_TEMP/snyk-current.json"
+      - name: Snyk Code SAST
+        if: ${{ !cancelled() && steps.snyk.outcome == 'success' }}
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          base="$(bash .github/scripts/ci-base.sh)"
+          if [[ -z "$base" ]]; then
+            echo "::error::Could not resolve the baseline for Snyk Code."
+            exit 1
+          fi
+          if git diff --quiet "$base" HEAD --; then
+            exit 0
+          fi
+          report="$RUNNER_TEMP/snyk-code.sarif"
+          status=0
+          snyk code test --sarif-file-output="$report" || status=$?
+          if (( status > 1 )); then
+            exit "$status"
+          fi
+          if [[ -s "$report" ]]; then
+            python3 .github/scripts/check-snyk-changes.py code "$report" "$base"
+          else
+            exit "$status"
+          fi
+      - name: Snyk status for external pull requests
+        if: env.SERVICE_SCANS != 'true'
+        run: echo "::notice::Snyk scans require the repository's SNYK_TOKEN and are skipped for this event."
+      - name: Gitleaks Secret Scan
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          curl --proto '=https' --tlsv1.2 --retry 3 --retry-all-errors -fsSL \
+            "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz" \
+            -o "$RUNNER_TEMP/gitleaks/gitleaks.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks/gitleaks.tar.gz" -C "$RUNNER_TEMP/gitleaks" gitleaks
+          base="$(bash .github/scripts/ci-base.sh)"
+          commits="${base:+${base}..}HEAD"
+          "$RUNNER_TEMP/gitleaks/gitleaks" git --redact=100 --log-opts="$commits" "$GITHUB_WORKSPACE"
+
+  ci-result:
+    name: CI Result
+    runs-on: ubuntu-latest
+    needs: [code-quality, build-and-test, security]
+    if: ${{ always() }}
+    timeout-minutes: 5
+    steps:
+      - name: Check pipeline result
+        env:
+          QUALITY: ${{ needs.code-quality.result }}
+          BUILD: ${{ needs.build-and-test.result }}
+          SECURITY: ${{ needs.security.result }}
+        run: |
+          printf 'Code Quality: %s\nBuild & Testing: %s\nSecurity Scanning: %s\n' "$QUALITY" "$BUILD" "$SECURITY"
+          # Security Scanning only runs after Build & Testing succeeds, and Build & Testing
+          # only runs after Code Quality succeeds. So "success" here means the whole chain
+          # passed; failed, skipped and cancelled all count as a failed CI.
+          if [[ "$SECURITY" != success ]]; then
+            echo "::error::CI failed. See the job results for details."
+            exit 1
+          fi
+          echo "CI Success"
