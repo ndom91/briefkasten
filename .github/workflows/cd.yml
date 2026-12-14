@@ -19,8 +19,9 @@ jobs:
   deploy:
     name: Deploy to Azure
     if: ${{ !github.event.release.draft && !github.event.release.prerelease }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Use the same Ubuntu version as the Playwright E2E job.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     env:
       PUBLIC_WORKER_URL: ${{ vars.PUBLIC_WORKER_URL }}
       EDGE_AI_KEY: ${{ secrets.EDGE_AI_KEY }}
@@ -80,9 +81,14 @@ jobs:
       - name: Check Azure deployment configuration
         env:
           AZURE_WEBAPP_PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          AZURE_API_PUBLISH_PROFILE: ${{ secrets.AZURE_API_PUBLISH_PROFILE }}
         run: |
           if [[ -z "$AZURE_WEBAPP_PUBLISH_PROFILE" ]]; then
             echo "::error::Set the AZURE_WEBAPP_PUBLISH_PROFILE Actions secret."
+            exit 1
+          fi
+          if [[ -z "$AZURE_API_PUBLISH_PROFILE" ]]; then
+            echo "::error::Set the AZURE_API_PUBLISH_PROFILE Actions secret to the briefkasten-api publish profile."
             exit 1
           fi
       - uses: actions/checkout@v6
@@ -104,6 +110,10 @@ jobs:
         run: |
           pnpm --filter sveltekasten-web db:generate
           pnpm --filter sveltekasten-web build
+      - name: Generate Prisma client and build API
+        run: |
+          pnpm --filter sveltekasten-backend db:generate
+          pnpm --filter sveltekasten-backend build
       - name: Package web app for Azure
         env:
           pnpm_config_node_linker: hoisted
@@ -116,6 +126,30 @@ jobs:
           mkdir -p "$RUNNER_TEMP/verify-web"
           unzip -q "$RUNNER_TEMP/deploy-web.zip" -d "$RUNNER_TEMP/verify-web"
           node --input-type=module -e "await import('$RUNNER_TEMP/verify-web/node_modules/@prisma/adapter-pg/dist/index.mjs'); console.log('Unzipped deploy bundle verified OK')"
+      - name: Package API for Azure
+        env:
+          pnpm_config_node_linker: hoisted
+          PLAYWRIGHT_BROWSERS_PATH: "0"
+        run: |
+          bundle="$RUNNER_TEMP/deploy-api"
+          pnpm --config.node-linker=hoisted deploy --legacy --filter=sveltekasten-backend --prod "$bundle"
+          cp -R apps/backend/dist "$bundle/"
+          cd "$bundle"
+
+          test -f dist/index.js
+          test -f dist/prisma-client/client.js
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=0 ./node_modules/.bin/playwright install --no-shell chromium
+          node --input-type=module -e '
+            import { accessSync, constants } from "node:fs";
+            import { chromium } from "playwright-chromium";
+            await import("./dist/prisma-client/client.js");
+            await import("@prisma/adapter-pg");
+            await import("sharp");
+            accessSync(chromium.executablePath(), constants.X_OK);
+          '
+
+          zip -qr "$RUNNER_TEMP/deploy-api.zip" package.json dist node_modules
+          unzip -tq "$RUNNER_TEMP/deploy-api.zip"
       # Use the shared web migration history once for the shared database.
       # Existing databases must be baselined before enabling this step; see
       # docs/supabase-migrations.md. Failure stops deployment.
@@ -133,6 +167,12 @@ jobs:
           # Use the installed CLI so pnpm does not reinstall production dependencies.
           ./node_modules/.bin/prisma migrate deploy
           echo "Prisma migrations applied successfully for the verified release commit." >> "$GITHUB_STEP_SUMMARY"
+      - name: Deploy API to Azure App Service
+        uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
+        with:
+          app-name: briefkasten-api
+          publish-profile: ${{ secrets.AZURE_API_PUBLISH_PROFILE }}
+          package: ${{ runner.temp }}/deploy-api.zip
       - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
         with:
