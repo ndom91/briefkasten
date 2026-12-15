@@ -134,6 +134,7 @@ jobs:
           bundle="$RUNNER_TEMP/deploy-api"
           pnpm --config.node-linker=hoisted deploy --legacy --filter=sveltekasten-backend --prod "$bundle"
           cp -R apps/backend/dist "$bundle/"
+          cp .github/scripts/start-azure-api.sh "$bundle/"
           cd "$bundle"
 
           test -f dist/index.js
@@ -148,7 +149,8 @@ jobs:
             accessSync(chromium.executablePath(), constants.X_OK);
           '
 
-          zip -qr "$RUNNER_TEMP/deploy-api.zip" package.json dist node_modules
+          bash -n start-azure-api.sh
+          zip -qr "$RUNNER_TEMP/deploy-api.zip" package.json dist node_modules start-azure-api.sh
           unzip -tq "$RUNNER_TEMP/deploy-api.zip"
       # Use the shared web migration history once for the shared database.
       # Existing databases must be baselined before enabling this step; see
