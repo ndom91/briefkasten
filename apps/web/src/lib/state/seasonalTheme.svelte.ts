@@ -14,7 +14,7 @@ const STORAGE_KEY = "briefkasten:seasonal-theme"
 const readCachedTheme = (): SeasonalTheme => {
   if (!browser) return "default"
   try {
-    const stored = window.localStorage.getItem(STORAGE_KEY)
+    const stored = globalThis.localStorage.getItem(STORAGE_KEY)
     return isSeasonalTheme(stored) ? stored : "default"
   } catch {
     return "default"
@@ -29,7 +29,7 @@ export const applySeasonalThemeToDocument = (theme: SeasonalTheme) => {
     document.documentElement.dataset.seasonalTheme = theme
   }
   try {
-    window.localStorage.setItem(STORAGE_KEY, theme)
+    globalThis.localStorage.setItem(STORAGE_KEY, theme)
   } catch {
     // Ignore storage quota / privacy mode errors
   }
@@ -84,6 +84,12 @@ export function useSeasonalTheme() {
 
       const previous = selectedTheme
       const previousServerTheme = lastServerTheme
+      const revertTheme = () => {
+        selectedTheme = previous
+        lastServerTheme = previousServerTheme
+        applySeasonalThemeToDocument(resolveSeasonalTheme(previous, featureFlagsStore.flags))
+      }
+
       selectedTheme = nextTheme
       lastServerTheme = nextTheme
       applySeasonalThemeToDocument(nextTheme)
@@ -99,9 +105,7 @@ export function useSeasonalTheme() {
         })
 
         if (!response.ok) {
-          selectedTheme = previous
-          lastServerTheme = previousServerTheme
-          applySeasonalThemeToDocument(resolveSeasonalTheme(previous, featureFlagsStore.flags))
+          revertTheme()
           toast.error(`Failed to update theme: ${await response.text()}`)
           return false
         }
@@ -109,9 +113,7 @@ export function useSeasonalTheme() {
         toast.success(`Theme switched to ${THEME_LABELS[nextTheme]}`)
         return true
       } catch (error) {
-        selectedTheme = previous
-        lastServerTheme = previousServerTheme
-        applySeasonalThemeToDocument(resolveSeasonalTheme(previous, featureFlagsStore.flags))
+        revertTheme()
         toast.error(`Failed to update theme: ${String(error)}`)
         return false
       } finally {

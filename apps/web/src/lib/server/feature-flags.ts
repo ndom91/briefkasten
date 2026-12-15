@@ -13,6 +13,13 @@ export type UserFeatureFlagsResult = {
   defaults: Readonly<FeatureFlags>
 }
 
+export const asSettingsRecord = (settings: unknown): Record<string, unknown> => {
+  if (settings && typeof settings === "object" && !Array.isArray(settings)) {
+    return { ...(settings as Record<string, unknown>) }
+  }
+  return {}
+}
+
 export const getUserFeatureFlags = async (userId: string): Promise<UserFeatureFlagsResult> => {
   const user = await db.user.findFirst({
     where: { id: userId },

@@ -9,6 +9,7 @@ import {
   getAvailableSeasonalThemes,
   isSeasonalThemeAllowed,
 } from "$lib/seasonal-themes"
+import { asSettingsRecord } from "$lib/server/feature-flags"
 import { getUserSeasonalTheme } from "$lib/server/seasonal-theme"
 import type { RequestHandler } from "./$types"
 
@@ -17,13 +18,6 @@ const themeUpdateSchema = z
     theme: z.enum(SEASONAL_THEMES),
   })
   .strict()
-
-const asSettingsRecord = (settings: unknown): Record<string, unknown> => {
-  if (settings && typeof settings === "object" && !Array.isArray(settings)) {
-    return { ...(settings as Record<string, unknown>) }
-  }
-  return {}
-}
 
 export const GET: RequestHandler = async (event) => {
   try {

@@ -73,6 +73,11 @@
     { cx: 114, cy: 32, r: 8 },
     { cx: 152, cy: 36, r: 10 },
   ] as const
+
+  const cnyLanterns = [
+    { id: "left", className: "lantern-sway left-20 hidden sm:block" },
+    { id: "right", className: "lantern-sway-alt right-5" },
+  ] as const
 </script>
 
 {#if seasonalTheme.theme === "christmas"}
@@ -218,47 +223,36 @@
       class="absolute inset-x-0 top-0 h-[3px] bg-linear-to-r from-red-700 via-amber-400 to-red-700 opacity-90"
     ></div>
 
-    <!-- Top-left Hanging Chinese Lantern (Lampion) -->
-    <svg
-      class="lantern-sway absolute left-20 top-0 hidden w-20 origin-top opacity-85 drop-shadow-md sm:block"
-      viewBox="0 0 80 130"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <line x1="40" y1="0" x2="40" y2="20" stroke="#f59e0b" stroke-width="2.5" />
-      <rect x="28" y="18" width="24" height="7" rx="2" fill="#f59e0b" />
-      <ellipse cx="40" cy="54" rx="28" ry="30" fill="#dc2626" stroke="#fbbf24" stroke-width="2" />
-      <ellipse cx="40" cy="54" rx="15" ry="30" stroke="#fbbf24" stroke-width="1.4" opacity="0.8" />
-      <rect x="33" y="47" width="14" height="14" transform="rotate(45 40 54)" fill="#fbbf24" />
-      <rect x="28" y="82" width="24" height="7" rx="2" fill="#f59e0b" />
-      <path
-        d="M34 89V118M40 89V124M46 89V118"
-        stroke="#fbbf24"
-        stroke-width="2"
-        stroke-linecap="round"
-      />
-    </svg>
-
-    <!-- Top-right Hanging Chinese Lantern (Lampion) -->
-    <svg
-      class="lantern-sway-alt absolute right-5 top-0 w-20 origin-top opacity-85 drop-shadow-md"
-      viewBox="0 0 80 130"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <line x1="40" y1="0" x2="40" y2="20" stroke="#f59e0b" stroke-width="2.5" />
-      <rect x="28" y="18" width="24" height="7" rx="2" fill="#f59e0b" />
-      <ellipse cx="40" cy="54" rx="28" ry="30" fill="#dc2626" stroke="#fbbf24" stroke-width="2" />
-      <ellipse cx="40" cy="54" rx="15" ry="30" stroke="#fbbf24" stroke-width="1.4" opacity="0.8" />
-      <rect x="33" y="47" width="14" height="14" transform="rotate(45 40 54)" fill="#fbbf24" />
-      <rect x="28" y="82" width="24" height="7" rx="2" fill="#f59e0b" />
-      <path
-        d="M34 89V118M40 89V124M46 89V118"
-        stroke="#fbbf24"
-        stroke-width="2"
-        stroke-linecap="round"
-      />
-    </svg>
+    <!-- Hanging Chinese Lanterns (Lampion) -->
+    {#each cnyLanterns as lantern (lantern.id)}
+      <svg
+        class={`absolute top-0 w-20 origin-top opacity-85 drop-shadow-md ${lantern.className}`}
+        viewBox="0 0 80 130"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <line x1="40" y1="0" x2="40" y2="20" stroke="#f59e0b" stroke-width="2.5" />
+        <rect x="28" y="18" width="24" height="7" rx="2" fill="#f59e0b" />
+        <ellipse cx="40" cy="54" rx="28" ry="30" fill="#dc2626" stroke="#fbbf24" stroke-width="2" />
+        <ellipse
+          cx="40"
+          cy="54"
+          rx="15"
+          ry="30"
+          stroke="#fbbf24"
+          stroke-width="1.4"
+          opacity="0.8"
+        />
+        <rect x="33" y="47" width="14" height="14" transform="rotate(45 40 54)" fill="#fbbf24" />
+        <rect x="28" y="82" width="24" height="7" rx="2" fill="#f59e0b" />
+        <path
+          d="M34 89V118M40 89V124M46 89V118"
+          stroke="#fbbf24"
+          stroke-width="2"
+          stroke-linecap="round"
+        />
+      </svg>
+    {/each}
 
     <!-- Drifting golden sparkles & plum petals -->
     {#each cnySparkles as item (item.id)}
@@ -407,8 +401,7 @@
     .twinkle-star,
     .bob-gentle,
     .lantern-sway,
-    .lantern-sway-alt,
-    .snowflake {
+    .lantern-sway-alt {
       animation: none;
     }
     .snowflake {
