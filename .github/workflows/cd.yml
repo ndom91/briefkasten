@@ -168,13 +168,23 @@ jobs:
           ./node_modules/.bin/prisma migrate deploy
           echo "Prisma migrations applied successfully for the verified release commit." >> "$GITHUB_STEP_SUMMARY"
       - name: Deploy API to Azure App Service
+        id: deploy_api
         uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
         with:
           app-name: briefkasten-api
           publish-profile: ${{ secrets.AZURE_API_PUBLISH_PROFILE }}
           package: ${{ runner.temp }}/deploy-api.zip
+      - name: Verify production API
+        env:
+          APP_URL: ${{ steps.deploy_api.outputs.webapp-url }}
+        run: bash .github/scripts/check-production.sh api
       - name: Deploy to Azure Web App
+        id: deploy_web
         uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
         with:
           publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
           package: ${{ runner.temp }}/deploy-web.zip
+      - name: Verify production web
+        env:
+          APP_URL: ${{ steps.deploy_web.outputs.webapp-url }}
+        run: bash .github/scripts/check-production.sh web
