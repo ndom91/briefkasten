@@ -26,7 +26,7 @@ export const SEASONAL_THEME_METADATA: readonly SeasonalThemeMetadata[] = [
     tagline: "Tree, Gingerbread & Snow",
     description:
       "Nuansa Natal hangat dengan pohon Natal berhias kado, gingerbread man, permen tongkat, salju, dan lampu kelap-kelip.",
-    requiredFlag: "THEME_NATAL",
+    requiredFlag: "EVENT_THEMES",
     swatches: ["#b91c1c", "#166534", "#d97706", "#fdf8f2"],
   },
   {
@@ -35,7 +35,7 @@ export const SEASONAL_THEME_METADATA: readonly SeasonalThemeMetadata[] = [
     tagline: "Lanterns, Angpao & Gold",
     description:
       "Semarak Imlek merah-emas dengan lampion bergoyang, angpao, yuanbao emas, awan hoki, dan kelopak bunga plum.",
-    requiredFlag: "THEME_CNY",
+    requiredFlag: "EVENT_THEMES",
     swatches: ["#dc2626", "#f59e0b", "#991b1b", "#fef3c7"],
   },
 ] as const
@@ -43,8 +43,8 @@ export const SEASONAL_THEME_METADATA: readonly SeasonalThemeMetadata[] = [
 const VALID_THEMES = new Set<string>(SEASONAL_THEMES)
 
 const THEME_FLAG_MAP: Partial<Record<SeasonalTheme, FeatureFlagKey>> = {
-  christmas: "THEME_NATAL",
-  cny: "THEME_CNY",
+  christmas: "EVENT_THEMES",
+  cny: "EVENT_THEMES",
 }
 
 export const isSeasonalTheme = (value: unknown): value is SeasonalTheme =>

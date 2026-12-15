@@ -32,14 +32,10 @@ export const FEATURE_FLAG_METADATA: readonly FeatureFlagMetadata[] = [
     description: "Show the Quick Add button in the navigation bar and enable the Alt+N shortcut.",
   },
   {
-    key: "THEME_NATAL",
-    label: "Christmas Theme",
-    description: "Enable the festive Christmas (Natal) seasonal theme option in the theme picker.",
-  },
-  {
-    key: "THEME_CNY",
-    label: "Chinese New Year Theme",
-    description: "Enable the festive Chinese New Year (Imlek) theme with red & gold lanterns.",
+    key: "EVENT_THEMES",
+    label: "Event Themes",
+    description:
+      "Enable the festive event themes (Christmas and Chinese New Year) in the theme picker.",
   },
 ] as const
 
@@ -72,8 +68,7 @@ export const resolveFeatureFlags = (overrides?: FeatureFlagOverrides): FeatureFl
   THEME_TOGGLE: overrides?.THEME_TOGGLE ?? featureFlags.THEME_TOGGLE,
   PIN_BOOKMARK: overrides?.PIN_BOOKMARK ?? featureFlags.PIN_BOOKMARK,
   QUICK_ADD: overrides?.QUICK_ADD ?? featureFlags.QUICK_ADD,
-  THEME_NATAL: overrides?.THEME_NATAL ?? featureFlags.THEME_NATAL,
-  THEME_CNY: overrides?.THEME_CNY ?? featureFlags.THEME_CNY,
+  EVENT_THEMES: overrides?.EVENT_THEMES ?? featureFlags.EVENT_THEMES,
 })
 
 export const isFeatureEnabled = (flag: FeatureFlagKey, overrides?: FeatureFlagOverrides): boolean =>

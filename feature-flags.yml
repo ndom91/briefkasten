@@ -11,6 +11,5 @@ PIN_BOOKMARK: true
 # Mengaktifkan/mematikan tombol Quick Add & shortcut Alt+N di navbar
 QUICK_ADD: true
 
-# Mengaktifkan/mematikan pilihan tema musiman
-THEME_NATAL: true
-THEME_CNY: true
+# Mengaktifkan/mematikan semua tema event (Natal & Imlek) di pemilih tema
+EVENT_THEMES: true

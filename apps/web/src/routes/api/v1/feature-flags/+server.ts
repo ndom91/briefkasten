@@ -21,8 +21,7 @@ const featureFlagsUpdateSchema = z.union([
           THEME_TOGGLE: z.boolean().optional(),
           PIN_BOOKMARK: z.boolean().optional(),
           QUICK_ADD: z.boolean().optional(),
-          THEME_NATAL: z.boolean().optional(),
-          THEME_CNY: z.boolean().optional(),
+          EVENT_THEMES: z.boolean().optional(),
         })
         .strict()
         .refine(
@@ -30,8 +29,7 @@ const featureFlagsUpdateSchema = z.union([
             flags.THEME_TOGGLE !== undefined ||
             flags.PIN_BOOKMARK !== undefined ||
             flags.QUICK_ADD !== undefined ||
-            flags.THEME_NATAL !== undefined ||
-            flags.THEME_CNY !== undefined,
+            flags.EVENT_THEMES !== undefined,
           { message: "At least one feature flag is required" }
         ),
     })

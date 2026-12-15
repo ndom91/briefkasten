@@ -43,8 +43,7 @@ describe("seasonal theme helpers", () => {
       THEME_TOGGLE: true,
       PIN_BOOKMARK: true,
       QUICK_ADD: true,
-      THEME_NATAL: true,
-      THEME_CNY: true,
+      EVENT_THEMES: true,
     }
     for (const id of ["default", "christmas", "cny"]) {
       assert.equal(isSeasonalThemeAllowed(id, allEnabled), true)
@@ -54,12 +53,14 @@ describe("seasonal theme helpers", () => {
       ["default", "christmas", "cny"]
     )
 
-    const natalDisabled = { ...allEnabled, THEME_NATAL: false }
-    assert.equal(resolveSeasonalTheme("christmas", natalDisabled), "default")
-    assert.equal(resolveSeasonalTheme("cny", natalDisabled), "cny")
+    // One EVENT_THEMES flag controls both event themes together
+    const eventThemesDisabled = { ...allEnabled, EVENT_THEMES: false }
+    assert.equal(resolveSeasonalTheme("christmas", eventThemesDisabled), "default")
+    assert.equal(resolveSeasonalTheme("cny", eventThemesDisabled), "default")
+    assert.equal(isSeasonalThemeAllowed("default", eventThemesDisabled), true)
     assert.deepEqual(
-      getAvailableSeasonalThemes(natalDisabled).map((t) => t.id),
-      ["default", "cny"]
+      getAvailableSeasonalThemes(eventThemesDisabled).map((t) => t.id),
+      ["default"]
     )
   })
 })
@@ -108,20 +109,22 @@ describe("seasonal theme API", () => {
     assert.equal(userRes.status, 200)
     assert.equal(state.rows.user[0].settings.seasonalTheme, "cny")
 
-    // Disabling THEME_CNY resolves stored cny back to default on GET and rejects PUT with 403
-    const disableCny = await call(featureFlagsApi.PUT, "PUT", {
-      flags: { THEME_CNY: false },
+    // Disabling EVENT_THEMES resolves stored cny back to default on GET and rejects PUT with 403
+    const disableEventThemes = await call(featureFlagsApi.PUT, "PUT", {
+      flags: { EVENT_THEMES: false },
     })
-    assert.equal(disableCny.status, 200)
+    assert.equal(disableEventThemes.status, 200)
 
     const resolvedRes = await themeApi.GET(makeEvent())
     assert.equal(resolvedRes.status, 200)
     const resolvedBody = await resolvedRes.json()
     assert.equal(resolvedBody.theme, "default")
-    assert.deepEqual(resolvedBody.availableThemes, ["default", "christmas"])
+    assert.deepEqual(resolvedBody.availableThemes, ["default"])
 
     const forbiddenRes = await call(themeApi.PUT, "PUT", { theme: "cny" })
     assert.equal(forbiddenRes.status, 403)
+    const forbiddenChristmasRes = await call(themeApi.PUT, "PUT", { theme: "christmas" })
+    assert.equal(forbiddenChristmasRes.status, 403)
 
     // Switch back to default removes seasonalTheme key cleanly
     const defaultRes = await call(themeApi.PUT, "PUT", { theme: "default" })
@@ -138,7 +141,7 @@ describe("seasonal theme API", () => {
     const invalidPut = await call(themeApi.PUT, "PUT", { theme: "halloween" })
     assert.equal(invalidPut.status, 400)
 
-    setFeatureFlags({ THEME_NATAL: false })
+    setFeatureFlags({ EVENT_THEMES: false })
     const disabledPut = await call(themeApi.PUT, "PUT", { theme: "christmas" })
     assert.equal(disabledPut.status, 403)
 
