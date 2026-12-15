@@ -39,6 +39,8 @@ describe("feature-flags YAML parser", () => {
       THEME_TOGGLE: false,
       PIN_BOOKMARK: true,
       QUICK_ADD: false,
+      THEME_NATAL: true,
+      THEME_CNY: true,
     })
   })
 
@@ -62,6 +64,8 @@ describe("feature-flags YAML parser", () => {
     assert.equal(typeof parsed.THEME_TOGGLE, "boolean")
     assert.equal(typeof parsed.PIN_BOOKMARK, "boolean")
     assert.equal(typeof parsed.QUICK_ADD, "boolean")
+    assert.equal(typeof parsed.THEME_NATAL, "boolean")
+    assert.equal(typeof parsed.THEME_CNY, "boolean")
   })
 })
 
@@ -81,6 +85,8 @@ describe("feature flags helpers & API", () => {
       THEME_TOGGLE: true,
       PIN_BOOKMARK: true,
       QUICK_ADD: false,
+      THEME_NATAL: true,
+      THEME_CNY: true,
     })
   })
 

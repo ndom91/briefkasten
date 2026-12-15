@@ -5,6 +5,7 @@
   import { AudioPlayer } from "$lib/components/audio-player"
   import KeyboardIndicator from "$lib/components/KeyboardIndicator.svelte"
   import { Breadcrumbs, QuickAddForm } from "$lib/components/navbar"
+  import SeasonalThemePicker from "$lib/components/navbar/SeasonalThemePicker.svelte"
   import ThemeToggle from "$lib/components/navbar/ThemeToggle.svelte"
   import { Button } from "$lib/components/ui/button"
   import * as Popover from "$lib/components/ui/popover"
@@ -90,6 +91,7 @@
         <KeyboardIndicator key="/" class="absolute right-3 top-2 hidden text-xs md:block" />
       </div>
     {/if}
+    <SeasonalThemePicker />
     {#if featureFlagsStore.flags.THEME_TOGGLE}
       <ThemeToggle />
     {/if}

@@ -3,6 +3,7 @@ import z from "zod"
 import { requireUser } from "$/lib/auth"
 import { extractFeatureFlagOverrides } from "$lib/feature-flags"
 import { db } from "$lib/prisma"
+import { extractSeasonalTheme } from "$lib/seasonal-themes"
 import type { RequestHandler } from "./$types"
 
 const userSettingsSchema = z
@@ -49,6 +50,7 @@ export const PUT: RequestHandler = async (event) => {
       select: { settings: true },
     })
     const existingFeatureFlags = extractFeatureFlagOverrides(existingUser?.settings)
+    const existingSeasonalTheme = extractSeasonalTheme(existingUser?.settings)
 
     const prismaResult = await db.user.update({
       data: {
@@ -57,6 +59,7 @@ export const PUT: RequestHandler = async (event) => {
           ...(Object.keys(existingFeatureFlags).length > 0
             ? { featureFlags: existingFeatureFlags }
             : {}),
+          ...(existingSeasonalTheme !== "default" ? { seasonalTheme: existingSeasonalTheme } : {}),
         },
       },
       where: {
