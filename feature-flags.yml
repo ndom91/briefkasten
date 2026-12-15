@@ -6,7 +6,11 @@
 THEME_TOGGLE: true
 
 # Mengaktifkan/mematikan fitur Pin Bookmark (tombol pin, badge, counter, sorting, & API)
-PIN_BOOKMARK: false
+PIN_BOOKMARK: true
 
 # Mengaktifkan/mematikan tombol Quick Add & shortcut Alt+N di navbar
 QUICK_ADD: true
+
+# Mengaktifkan/mematikan pilihan tema musiman
+THEME_NATAL: true
+THEME_CNY: true

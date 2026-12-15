@@ -4,6 +4,7 @@ import type { Tag } from "$/prisma-client/client"
 import { requireUser } from "$/lib/auth"
 import { db } from "$lib/prisma"
 import { getUserFeatureFlags } from "$lib/server/feature-flags"
+import { getUserSeasonalTheme } from "$lib/server/seasonal-theme"
 import { formSchema } from "$schemas/quick-add"
 import type { LayoutServerLoad } from "./$types"
 
@@ -19,8 +20,8 @@ export const load: LayoutServerLoad = async (event) => {
     const quickAddForm = await superValidate(zod4(formSchema), {
       id: "quickAddForm",
     })
-    const { flags: userFeatureFlags, overrides: featureFlagOverrides } =
-      await getUserFeatureFlags(userId)
+    const [{ flags: userFeatureFlags, overrides: featureFlagOverrides }, { theme: seasonalTheme }] =
+      await Promise.all([getUserFeatureFlags(userId), getUserSeasonalTheme(userId)])
     const [categories, tags] = await Promise.all([
       db.category.findMany({
         where: { userId },
@@ -106,6 +107,7 @@ export const load: LayoutServerLoad = async (event) => {
       quickAddForm,
       featureFlags: userFeatureFlags,
       featureFlagOverrides,
+      seasonalTheme,
       tags,
       categories: categories.map((category) => ({
         ...category,
@@ -121,6 +123,7 @@ export const load: LayoutServerLoad = async (event) => {
       categories: [],
       tags: [],
       featureFlagOverrides: {},
+      seasonalTheme: "default" as const,
       error: error instanceof Error ? error.message : String(error),
       quickAddForm: undefined,
     }

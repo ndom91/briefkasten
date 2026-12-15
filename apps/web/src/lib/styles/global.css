@@ -5,6 +5,7 @@
 @import "open-props/shadows" layer(base);
 @import "open-props/easings" layer(base);
 @import "open-props/animations" layer(base);
+@import "./seasonal-themes.css";
 
 :root {
   --radius: 0.625rem;
@@ -149,11 +150,11 @@
   }
 
   * {
-    @apply border-border
+    @apply border-border;
   }
 
   body {
-    @apply bg-background text-foreground
+    @apply bg-background text-foreground;
   }
 
   :where(a[href], button, [role="button"], summary):not(:disabled):not([aria-disabled="true"]) {

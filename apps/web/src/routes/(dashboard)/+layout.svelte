@@ -6,10 +6,12 @@
   import DragAdd from "$lib/components/DragAdd.svelte"
   import { MetadataSidebar } from "$lib/components/metadata-sidebar"
   import Sidebar from "$lib/components/NavigationSidebar.svelte"
+  import SeasonalDecorations from "$lib/components/SeasonalDecorations.svelte"
   import { BookmarksService } from "$lib/state/bookmarks.svelte"
   import { useFeatureFlags } from "$lib/state/featureFlags.svelte"
   import { FeedEntriesService } from "$lib/state/feedEntries.svelte"
   import { FeedsService } from "$lib/state/feeds.svelte"
+  import { useSeasonalTheme } from "$lib/state/seasonalTheme.svelte"
   import { defaultAISettings, useInterface } from "$lib/state/ui.svelte"
 
   const { children }: { children: Snippet } = $props()
@@ -39,10 +41,29 @@
 
   const ui = useInterface()
   const featureFlagsStore = useFeatureFlags()
+  const seasonalThemeStore = useSeasonalTheme()
   featureFlagsStore.hydrate(page.data.featureFlagOverrides)
+  seasonalThemeStore.hydrate(page.data.seasonalTheme)
 
   $effect(() => {
-    featureFlagsStore.hydrate(page.data.featureFlagOverrides)
+    const nextOverrides = page.data.featureFlagOverrides
+    untrack(() => {
+      featureFlagsStore.hydrate(nextOverrides)
+    })
+  })
+
+  $effect(() => {
+    const nextTheme = page.data.seasonalTheme
+    untrack(() => {
+      seasonalThemeStore.hydrate(nextTheme)
+    })
+  })
+
+  $effect(() => {
+    const currentTheme = seasonalThemeStore.theme
+    untrack(() => {
+      seasonalThemeStore.syncDocument(currentTheme)
+    })
   })
 
   // Set current user preferences to store
@@ -70,3 +91,4 @@
 </div>
 
 <DragAdd />
+<SeasonalDecorations />

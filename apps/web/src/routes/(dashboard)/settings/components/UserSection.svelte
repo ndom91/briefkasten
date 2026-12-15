@@ -1,5 +1,9 @@
 <script lang="ts">
   import { format } from "@formkit/tempo"
+  import Check from "@lucide/svelte/icons/check"
+  import Palette from "@lucide/svelte/icons/palette"
+  import Sparkles from "@lucide/svelte/icons/sparkles"
+  import TreePine from "@lucide/svelte/icons/tree-pine"
   import { toast } from "svelte-sonner"
   import { Badge } from "$/lib/components/ui/badge"
   import { page } from "$app/state"
@@ -12,8 +16,11 @@
   import { Switch } from "$lib/components/ui/switch"
   import * as Table from "$lib/components/ui/table"
   import { FEATURE_FLAG_METADATA } from "$lib/feature-flags"
+  import { SEASONAL_THEME_METADATA, isSeasonalThemeAllowed } from "$lib/seasonal-themes"
   import { useFeatureFlags } from "$lib/state/featureFlags.svelte"
+  import { useSeasonalTheme } from "$lib/state/seasonalTheme.svelte"
   import { defaultAISettings, TTSLocation } from "$lib/state/ui.svelte"
+  import { cn } from "$lib/utils"
   import { clipboard } from "$lib/utils/clipboard"
   import { parseChromeBookmarks, parsePocketBookmarks } from "../import"
   import {
@@ -27,6 +34,7 @@
   let exportLoading = $state(false)
   let importLoading = $state(false)
   const featureFlagsStore = useFeatureFlags()
+  const seasonalThemeStore = useSeasonalTheme()
 
   const rawUserSettings = (page.data.user?.settings ?? {}) as {
     ai?: {
@@ -273,6 +281,78 @@
             </label>
           </div>
         </div>
+      </div>
+    </Card.Content>
+  </Card.Root>
+  <Card.Root class="w-full rounded-md shadow-none bg-neutral-100 dark:bg-neutral-800">
+    <Card.Header class="rounded-t-md">
+      <Card.Title class="flex w-full items-center justify-between gap-4">
+        <span class="font-normal">Seasonal Themes</span>
+        <Badge variant="outline" class="text-xs font-normal">Light &amp; Dark ready</Badge>
+      </Card.Title>
+    </Card.Header>
+    <Card.Content class="p-4">
+      <p class="mb-4 text-sm text-neutral-500 dark:text-neutral-400">
+        Ubah nuansa tampilan Briefkasten dengan tema musiman pilihan. Tetap kompatibel dengan mode
+        Light maupun Dark.
+      </p>
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+        {#each SEASONAL_THEME_METADATA as item (item.id)}
+          {@const active = seasonalThemeStore.theme === item.id}
+          {@const allowed = isSeasonalThemeAllowed(item.id, featureFlagsStore.flags)}
+          <button
+            type="button"
+            disabled={!allowed || seasonalThemeStore.saving}
+            aria-pressed={active}
+            onclick={() => seasonalThemeStore.setTheme(item.id)}
+            class={cn(
+              "group relative flex flex-col justify-between gap-3 rounded-lg border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+              active
+                ? "border-primary bg-background shadow-sm ring-2 ring-primary/30"
+                : "border-neutral-200/80 bg-white/70 hover:border-neutral-400/70 hover:bg-white dark:border-neutral-700/80 dark:bg-neutral-900/60 dark:hover:border-neutral-600 dark:hover:bg-neutral-900"
+            )}
+          >
+            <div class="flex flex-col gap-2">
+              <div
+                class="flex h-10 w-full items-center justify-between overflow-hidden rounded-md px-3"
+                style={`background: linear-gradient(135deg, ${item.swatches[0]}26, ${item.swatches[1]}33, ${item.swatches[2]}26);`}
+              >
+                <div class="flex items-center gap-2">
+                  {#if item.id === "christmas"}
+                    <TreePine class="size-4 text-emerald-700 dark:text-emerald-400" />
+                  {:else if item.id === "cny"}
+                    <Sparkles class="size-4 text-red-600 dark:text-amber-400" />
+                  {:else}
+                    <Palette class="size-4 text-neutral-700 dark:text-neutral-300" />
+                  {/if}
+                  <span class="text-xs font-medium tracking-wide">{item.tagline}</span>
+                </div>
+                <div class="flex -space-x-1">
+                  {#each item.swatches as swatch (swatch)}
+                    <span
+                      class="block size-3.5 rounded-full border border-black/15 shadow-xs dark:border-white/25"
+                      style={`background-color: ${swatch};`}
+                    ></span>
+                  {/each}
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-1">
+                <span class="text-base font-medium">{item.label}</span>
+                {#if active}
+                  <Badge class="gap-1 text-xs">
+                    <Check class="size-3" />
+                    Active
+                  </Badge>
+                {:else if !allowed}
+                  <Badge variant="outline" class="text-xs font-normal">Disabled</Badge>
+                {/if}
+              </div>
+              <p class="text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
+                {item.description}
+              </p>
+            </div>
+          </button>
+        {/each}
       </div>
     </Card.Content>
   </Card.Root>
