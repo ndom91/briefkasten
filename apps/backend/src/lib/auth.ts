@@ -23,21 +23,34 @@ export const auth = betterAuth({
 })
 
 export async function getSession(c: Context) {
+  const headers = c.req.raw.headers
+  let session: Awaited<ReturnType<typeof auth.api.getSession>>
   try {
-    const session = await auth.api.getSession({
-      headers: c.req.raw.headers,
+    session = await auth.api.getSession({
+      headers,
       query: { disableCookieCache: true },
     })
-    if (!session) {
-      throw new HTTPException(401, { message: "Unauthorized" })
-    }
-
-    debug("Validated Better Auth session", { userId: session.session.userId })
-    return session
   } catch (error) {
-    console.error(error)
+    console.error(
+      "Better Auth session lookup failed",
+      error instanceof Error ? error.name : "UnknownError"
+    )
     throw new HTTPException(401, { message: "Unauthorized" })
   }
+
+  if (!session) {
+    const { authCookies } = await auth.$context
+    const cookieNames = (headers.get("cookie") ?? "")
+      .split(";")
+      .map((cookie) => cookie.trim().split("=", 1)[0])
+    console.warn("Better Auth session rejected", {
+      expectedSessionCookiePresent: cookieNames.includes(authCookies.sessionToken.name),
+    })
+    throw new HTTPException(401, { message: "Unauthorized" })
+  }
+
+  debug("Validated Better Auth session", { userId: session.session.userId })
+  return session
 }
 
 export async function getUserId(c: Context) {
