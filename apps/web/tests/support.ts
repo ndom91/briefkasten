@@ -1,12 +1,12 @@
+import { randomUUID } from "node:crypto"
 import { expect, type Page } from "@playwright/test"
 
 export type TestUser = { name: string; email: string; password: string }
 
 export const newUser = (): TestUser => {
-  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   return {
     name: "E2E User",
-    email: `e2e-${id}@example.com`,
+    email: `e2e-${randomUUID()}@example.com`,
     password: "e2e-password-123",
   }
 }
