@@ -1,0 +1,96 @@
+name: Publish Release
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: publish-release-main
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Verify CI and publish release
+    if: >-
+      ${{ github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify successful CI for current main commit
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+
+          ci_workflow_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml" --jq '.id')"
+          run_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")"
+          if ! jq -e \
+            --arg sha "$HEAD_SHA" \
+            --arg repo "$GITHUB_REPOSITORY" \
+            --argjson workflow_id "$ci_workflow_id" \
+            '.conclusion == "success" and .event == "push" and .head_branch == "main" and .head_sha == $sha and .head_repository.full_name == $repo and .workflow_id == $workflow_id' \
+            <<< "$run_json" > /dev/null; then
+            echo "::error::CI run does not match the expected workflow, repository, branch, SHA and success result."
+            exit 1
+          fi
+
+          main_sha="$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.commit.sha')"
+          if [[ "$HEAD_SHA" != "$main_sha" ]]; then
+            echo "::notice::Skipping release because main has moved past this CI run."
+            exit 0
+          fi
+
+          ci_result="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" --paginate --jq '.jobs[] | select(.name == "CI Result" and .conclusion == "success") | .id')"
+          if [[ -z "$ci_result" ]]; then
+            echo "::error::The CI Result job is not successful for this CI run."
+            exit 1
+          fi
+
+          tag="v0.1.$RUN_NUMBER"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" > /dev/null 2> "$RUNNER_TEMP/tag-error"; then
+            echo "::error::Tag $tag already exists."
+            exit 1
+          elif ! grep -q 'HTTP 404' "$RUNNER_TEMP/tag-error"; then
+            cat "$RUNNER_TEMP/tag-error" >&2
+            exit 1
+          fi
+
+          echo "sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "CI run: $RUN_ID; commit: $HEAD_SHA; release tag: $tag" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish GitHub Release
+        if: ${{ steps.verify.outputs.sha != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PUBLISH_TOKEN }}
+          TAG: ${{ steps.verify.outputs.tag }}
+          SHA: ${{ steps.verify.outputs.sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Set the RELEASE_PUBLISH_TOKEN Actions secret."
+            exit 1
+          fi
+
+          printf -v release_notes 'Verified CI run: https://github.com/%s/actions/runs/%s\nCommit: %s' \
+            "$GITHUB_REPOSITORY" "$RUN_ID" "$SHA"
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SHA" \
+            --title "$TAG" \
+            --generate-notes \
+            --notes "$release_notes"

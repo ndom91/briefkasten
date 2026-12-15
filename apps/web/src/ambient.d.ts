@@ -2,7 +2,7 @@ import type { SvelteMap } from "svelte"
 import type { Prisma } from "../prisma-client/client.js"
 
 declare global {
-  // biome-ignore lint: no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   type TODO = any
 
   type bk = Prisma.BookmarkGetPayload<object>

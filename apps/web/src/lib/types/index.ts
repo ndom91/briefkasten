@@ -1,11 +1,13 @@
 import { z } from "zod"
 
+export const MAX_PINNED_BOOKMARKS = 3
+
 export const ScrollerTypes = {
   BOOKMARKS: "BOOKMARKS",
   FEEDS: "FEEDS",
 } as const
 
-const bookmarkFlatTagsSchema = z.object({
+export const bookmarkFlatTagsSchema = z.object({
   id: z.string(),
   title: z.string().optional(),
   url: z.string(),
@@ -15,6 +17,7 @@ const bookmarkFlatTagsSchema = z.object({
   categoryId: z.string().optional(),
   metadata: z.record(z.string(), z.string()),
   archived: z.boolean(),
+  pinned: z.boolean(),
   userId: z.string(),
   createdAt: z.date(),
   updatedAt: z.date(),

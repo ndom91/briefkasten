@@ -3,6 +3,8 @@ import z from "zod"
 import { requireUser } from "$lib/auth"
 import { db } from "$lib/prisma"
 import { createBookmarks } from "$lib/server/bookmarks"
+import { getUserFeatureFlags } from "$lib/server/feature-flags"
+import { MAX_PINNED_BOOKMARKS } from "$lib/types"
 import type { RequestHandler } from "./$types"
 
 const bookmarkUpdateInputSchema = z
@@ -10,11 +12,22 @@ const bookmarkUpdateInputSchema = z
     id: z.string().cuid(),
     update: z
       .object({
-        archived: z.boolean(),
+        archived: z.boolean().optional(),
+        pinned: z.boolean().optional(),
       })
-      .strict(),
+      .strict()
+      .refine((data) => data.archived !== undefined || data.pinned !== undefined, {
+        message: "At least one update field is required",
+      }),
   })
   .strict()
+
+const flattenBookmarkTags = (bookmark: LoadBookmark): LoadBookmarkFlatTags => {
+  return {
+    ...bookmark,
+    tags: bookmark.tags.map((tag: LoadBookmark["tags"][number]) => tag.tag),
+  } as LoadBookmarkFlatTags
+}
 
 // Get more Bookmarks
 export const GET: RequestHandler = async (event) => {
@@ -33,6 +46,7 @@ export const GET: RequestHandler = async (event) => {
     }
 
     const search = query ? query.split(/\s+/).join(" & ") : undefined
+    const { flags: userFeatureFlags } = await getUserFeatureFlags(userId)
 
     const [data, count] = (await db.bookmark.findManyAndCount({
       take: limit,
@@ -50,15 +64,12 @@ export const GET: RequestHandler = async (event) => {
         category: true,
         tags: { include: { tag: true } },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: userFeatureFlags.PIN_BOOKMARK
+        ? [{ pinned: "desc" }, { createdAt: "desc" }]
+        : [{ createdAt: "desc" }],
     })) as unknown as [LoadBookmark[], number]
 
-    const bookmarks = data.map((bookmark) => {
-      return {
-        ...bookmark,
-        tags: bookmark.tags.map((tag: LoadBookmark["tags"][number]) => tag.tag),
-      }
-    }) as LoadBookmarkFlatTags[]
+    const bookmarks = data.map(flattenBookmarkTags)
 
     return json({
       data: bookmarks,
@@ -75,11 +86,63 @@ export const PUT: RequestHandler = async (event) => {
   try {
     const { userId } = requireUser(event)
     const { id, update } = bookmarkUpdateInputSchema.parse(await event.request.json())
+    const { flags: userFeatureFlags } = await getUserFeatureFlags(userId)
 
-    const data = await db.bookmark.update({
-      data: {
-        archived: update.archived,
+    if (!userFeatureFlags.PIN_BOOKMARK && update.pinned !== undefined) {
+      return json({ error: "Pin bookmark feature is disabled" }, { status: 403 })
+    }
+
+    const existing = await db.bookmark.findFirst({
+      where: {
+        id,
+        userId,
       },
+      select: {
+        id: true,
+        archived: true,
+        pinned: true,
+      },
+    })
+
+    if (!existing) {
+      return new Response("Bookmark not found", { status: 401 })
+    }
+
+    const nextArchived = update.archived ?? existing.archived
+    if (update.pinned === true && nextArchived) {
+      return json({ error: "Archived bookmarks cannot be pinned" }, { status: 400 })
+    }
+
+    if (update.pinned === true && !existing.pinned) {
+      const pinnedCount = await db.bookmark.count({
+        where: {
+          userId,
+          archived: false,
+          pinned: true,
+        },
+      })
+
+      if (pinnedCount >= MAX_PINNED_BOOKMARKS) {
+        return json(
+          { error: `You can pin a maximum of ${MAX_PINNED_BOOKMARKS} bookmarks` },
+          { status: 400 }
+        )
+      }
+    }
+
+    const updateData: { archived?: boolean; pinned?: boolean } = {}
+    if (update.archived !== undefined) {
+      updateData.archived = update.archived
+      if (update.archived) {
+        updateData.pinned = false
+      }
+    }
+    if (update.pinned !== undefined && !updateData.archived) {
+      updateData.pinned = update.pinned
+    }
+
+    const data = (await db.bookmark.update({
+      data: updateData,
       where: {
         id,
         userId,
@@ -88,9 +151,9 @@ export const PUT: RequestHandler = async (event) => {
         category: true,
         tags: { include: { tag: true } },
       },
-    })
+    })) as unknown as LoadBookmark
 
-    return json({ data })
+    return json({ data: flattenBookmarkTags(data) })
   } catch (error) {
     console.error(String(error))
     return new Response(String(error), { status: error instanceof z.ZodError ? 400 : 401 })

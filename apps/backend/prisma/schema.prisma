@@ -115,6 +115,7 @@ model Bookmark {
   categoryId String?
   metadata   Json?
   archived   Boolean           @default(false)
+  pinned     Boolean           @default(false)
   tags       TagsOnBookmarks[]
   user       User?             @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   userId     String
@@ -123,6 +124,7 @@ model Bookmark {
 
   @@unique([url, userId])
   @@index([userId])
+  @@index([userId, archived, pinned])
 }
 
 model TagsOnBookmarks {

@@ -1,17 +1,26 @@
 <script lang="ts">
-import { page } from "$app/state"
-import { Button } from "$lib/components/ui/button"
-import { Checkbox } from "$lib/components/ui/checkbox"
-import * as Command from "$lib/components/ui/command"
-import * as Popover from "$lib/components/ui/popover"
+  import Pin from "@lucide/svelte/icons/pin"
+  import { page } from "$app/state"
+  import { Button } from "$lib/components/ui/button"
+  import { Checkbox } from "$lib/components/ui/checkbox"
+  import * as Command from "$lib/components/ui/command"
+  import * as Popover from "$lib/components/ui/popover"
+  import { BookmarksService } from "$lib/state/bookmarks.svelte"
+  import { useFeatureFlags } from "$lib/state/featureFlags.svelte"
+  import { MAX_PINNED_BOOKMARKS } from "$lib/types"
+  import { getContext } from "$lib/utils/context"
 
-let open = $state(false)
+  let open = $state(false)
 
-const categories = $state(page.data.categories)
-// $inspect({ categories })
+  const categories = $state(page.data.categories)
+  const bookmarksService = getContext(BookmarksService)
+  const featureFlagsStore = useFeatureFlags()
+  // $inspect({ categories })
 </script>
 
-<section class="p-4 border-l-4 md:px-8 border-l-transparent">
+<section
+  class="flex items-center justify-between gap-4 border-l-4 border-l-transparent p-4 md:px-8"
+>
   <Popover.Root bind:open>
     <Popover.Trigger>
       {#snippet child({ props })}
@@ -47,13 +56,10 @@ const categories = $state(page.data.categories)
         <Command.Input placeholder="Search.." />
         <Command.Empty>No results</Command.Empty>
         <Command.Group>
-          {#each categories as item}
+          {#each categories as item (item.id)}
             <Command.Item value={item.name}>
               <Checkbox id={item.id} bind:checked={item.visible} />
-              <label
-                for={item.id}
-                class="flex hover:cursor-pointer grow truncate items-center"
-              >
+              <label for={item.id} class="flex hover:cursor-pointer grow truncate items-center">
                 <span class="ml-2 truncate">{item.name}</span>
               </label>
             </Command.Item>
@@ -62,4 +68,12 @@ const categories = $state(page.data.categories)
       </Command.Root>
     </Popover.Content>
   </Popover.Root>
+  {#if featureFlagsStore.flags.PIN_BOOKMARK}
+    <span
+      class="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-600 tabular-nums dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300"
+    >
+      <Pin class="size-3.5 text-amber-500" />
+      {bookmarksService.pinnedCount}/{MAX_PINNED_BOOKMARKS} pinned
+    </span>
+  {/if}
 </section>

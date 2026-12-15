@@ -1,0 +1,180 @@
+name: CD
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+env:
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+
+jobs:
+  deploy:
+    name: Deploy to Azure
+    if: ${{ !github.event.release.draft && !github.event.release.prerelease }}
+    # Use the same Ubuntu version as the Playwright E2E job.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PUBLIC_WORKER_URL: ${{ vars.PUBLIC_WORKER_URL }}
+      EDGE_AI_KEY: ${{ secrets.EDGE_AI_KEY }}
+    steps:
+      - name: Verify release tag, main ancestry and matching CI
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ github.event.release.id }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+
+          release_json="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
+          if ! jq -e --arg tag "$RELEASE_TAG" \
+            '.tag_name == $tag and .draft == false and .prerelease == false' \
+            <<< "$release_json" > /dev/null; then
+            echo "::error::Release is missing, draft, prerelease, or has a different tag."
+            exit 1
+          fi
+
+          sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq '.sha')"
+          ancestry="$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...main" --jq '.status')"
+          if [[ "$ancestry" != ahead && "$ancestry" != identical ]]; then
+            echo "::error::Release commit is not on main."
+            exit 1
+          fi
+
+          ci_workflow_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml" --jq '.id')"
+          # Fetch candidates without status=success: that API filter can omit
+          # successful runs. Verify conclusion and CI Result from run details below.
+          candidate_ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&event=push&branch=main&per_page=100" \
+            --paginate --jq '.workflow_runs[] | .id')"
+          matching_run=""
+          for run_id in $candidate_ids; do
+            run_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")"
+            if ! jq -e --arg sha "$sha" --arg repo "$GITHUB_REPOSITORY" --argjson workflow_id "$ci_workflow_id" \
+              '.head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo and .event == "push" and .conclusion == "success" and .workflow_id == $workflow_id' \
+              <<< "$run_json" > /dev/null; then
+              continue
+            fi
+            ci_result="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" --paginate \
+              --jq '.jobs[] | select(.name == "CI Result" and .conclusion == "success") | .id')"
+            if [[ -n "$ci_result" ]]; then
+              matching_run="$run_id"
+              break
+            fi
+          done
+          if [[ -z "$matching_run" ]]; then
+            echo "::error::No successful CI run and CI Result job found for the release SHA."
+            exit 1
+          fi
+
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Release: $RELEASE_TAG; commit: $sha; CI run: $matching_run" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check Azure deployment configuration
+        env:
+          AZURE_WEBAPP_PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          AZURE_API_PUBLISH_PROFILE: ${{ secrets.AZURE_API_PUBLISH_PROFILE }}
+        run: |
+          if [[ -z "$AZURE_WEBAPP_PUBLISH_PROFILE" ]]; then
+            echo "::error::Set the AZURE_WEBAPP_PUBLISH_PROFILE Actions secret."
+            exit 1
+          fi
+          if [[ -z "$AZURE_API_PUBLISH_PROFILE" ]]; then
+            echo "::error::Set the AZURE_API_PUBLISH_PROFILE Actions secret to the briefkasten-api publish profile."
+            exit 1
+          fi
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ steps.verify.outputs.sha }}
+          persist-credentials: false
+      - name: Verify checked out commit
+        env:
+          EXPECTED_SHA: ${{ steps.verify.outputs.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Generate Prisma client and build web app
+        run: |
+          pnpm --filter sveltekasten-web db:generate
+          pnpm --filter sveltekasten-web build
+      - name: Generate Prisma client and build API
+        run: |
+          pnpm --filter sveltekasten-backend db:generate
+          pnpm --filter sveltekasten-backend build
+      - name: Package web app for Azure
+        env:
+          pnpm_config_node_linker: hoisted
+        run: |
+          pnpm --config.node-linker=hoisted deploy --legacy --filter=sveltekasten-web --prod "$RUNNER_TEMP/deploy-web"
+          rm -rf "$RUNNER_TEMP/deploy-web/build" "$RUNNER_TEMP/deploy-web/src" "$RUNNER_TEMP/deploy-web/tests"
+          cp -r apps/web/build "$RUNNER_TEMP/deploy-web/build"
+          test -d "$RUNNER_TEMP/deploy-web/node_modules/@prisma/driver-adapter-utils"
+          (cd "$RUNNER_TEMP/deploy-web" && zip -qr "$RUNNER_TEMP/deploy-web.zip" .)
+          mkdir -p "$RUNNER_TEMP/verify-web"
+          unzip -q "$RUNNER_TEMP/deploy-web.zip" -d "$RUNNER_TEMP/verify-web"
+          node --input-type=module -e "await import('$RUNNER_TEMP/verify-web/node_modules/@prisma/adapter-pg/dist/index.mjs'); console.log('Unzipped deploy bundle verified OK')"
+      - name: Package API for Azure
+        env:
+          pnpm_config_node_linker: hoisted
+          PLAYWRIGHT_BROWSERS_PATH: "0"
+        run: |
+          bundle="$RUNNER_TEMP/deploy-api"
+          pnpm --config.node-linker=hoisted deploy --legacy --filter=sveltekasten-backend --prod "$bundle"
+          cp -R apps/backend/dist "$bundle/"
+          cd "$bundle"
+
+          test -f dist/index.js
+          test -f dist/prisma-client/client.js
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=0 ./node_modules/.bin/playwright install --no-shell chromium
+          node --input-type=module -e '
+            import { accessSync, constants } from "node:fs";
+            import { chromium } from "playwright-chromium";
+            await import("./dist/prisma-client/client.js");
+            await import("@prisma/adapter-pg");
+            await import("sharp");
+            accessSync(chromium.executablePath(), constants.X_OK);
+          '
+
+          zip -qr "$RUNNER_TEMP/deploy-api.zip" package.json dist node_modules
+          unzip -tq "$RUNNER_TEMP/deploy-api.zip"
+      # Use the shared web migration history once for the shared database.
+      # Existing databases must be baselined before enabling this step; see
+      # docs/supabase-migrations.md. Failure stops deployment.
+      - name: Apply Supabase database migrations
+        timeout-minutes: 5
+        working-directory: apps/web
+        env:
+          DIRECT_URL: ${{ secrets.SUPABASE_MIGRATION_URL }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DIRECT_URL" ]]; then
+            echo "::error::Set the SUPABASE_MIGRATION_URL Actions secret to a direct or session-mode database connection."
+            exit 1
+          fi
+          # Use the installed CLI so pnpm does not reinstall production dependencies.
+          ./node_modules/.bin/prisma migrate deploy
+          echo "Prisma migrations applied successfully for the verified release commit." >> "$GITHUB_STEP_SUMMARY"
+      - name: Deploy API to Azure App Service
+        uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
+        with:
+          app-name: briefkasten-api
+          publish-profile: ${{ secrets.AZURE_API_PUBLISH_PROFILE }}
+          package: ${{ runner.temp }}/deploy-api.zip
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
+        with:
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: ${{ runner.temp }}/deploy-web.zip

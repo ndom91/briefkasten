@@ -1,40 +1,63 @@
 <script lang="ts">
-import { fade } from "svelte/transition"
-import { Separator } from "$lib/components/ui/separator"
+  import Pin from "@lucide/svelte/icons/pin"
+  import { fade } from "svelte/transition"
+  import { Separator } from "$lib/components/ui/separator"
+  import { MAX_PINNED_BOOKMARKS } from "$lib/types"
+  import { cn } from "$lib/utils"
 
-// TODO: Refactor a bit when popover anchor API is more widely available
-let open = $state(false)
+  // TODO: Refactor a bit when popover anchor API is more widely available
+  let open = $state(false)
 
-type Props = {
-  url: string
-  handleMetadataSidebarOpen: () => void
-  handleDeleteDialogOpen: () => void
-  handleArchive: () => void
-  archiveActionLabel?: string
-}
-
-const {
-  url,
-  handleMetadataSidebarOpen,
-  handleDeleteDialogOpen,
-  handleArchive,
-  archiveActionLabel = "Archive",
-}: Props = $props()
-
-const id = crypto.randomUUID()
-
-const togglePopover = (e: MouseEvent) => {
-  e.stopPropagation()
-  open = !open
-}
-
-let actionMenuWrapperElement = $state<HTMLElement>()
-
-const handleClickOutside = (e: MouseEvent) => {
-  if (actionMenuWrapperElement && !actionMenuWrapperElement.contains(e.target as Node)) {
-    open = false
+  type Props = {
+    url: string
+    handleMetadataSidebarOpen: () => void
+    handleDeleteDialogOpen: () => void
+    handleArchive: () => void
+    archiveActionLabel?: string
+    showPin?: boolean
+    isPinned?: boolean
+    isPinDisabled?: boolean
+    isPinning?: boolean
+    handleTogglePin?: () => void
   }
-}
+
+  const {
+    url,
+    handleMetadataSidebarOpen,
+    handleDeleteDialogOpen,
+    handleArchive,
+    archiveActionLabel = "Archive",
+    showPin = false,
+    isPinned = false,
+    isPinDisabled = false,
+    isPinning = false,
+    handleTogglePin,
+  }: Props = $props()
+
+  const pinLabel = $derived(
+    isPinned ? "Unpin" : isPinDisabled ? `Pin (Max ${MAX_PINNED_BOOKMARKS})` : "Pin"
+  )
+
+  const onPinClick = () => {
+    if (isPinDisabled || isPinning) return
+    open = false
+    handleTogglePin?.()
+  }
+
+  const id = crypto.randomUUID()
+
+  const togglePopover = (e: MouseEvent) => {
+    e.stopPropagation()
+    open = !open
+  }
+
+  let actionMenuWrapperElement = $state<HTMLElement>()
+
+  const handleClickOutside = (e: MouseEvent) => {
+    if (actionMenuWrapperElement && !actionMenuWrapperElement.contains(e.target as Node)) {
+      open = false
+    }
+  }
 </script>
 
 <svelte:window on:click={handleClickOutside} />
@@ -43,7 +66,14 @@ const handleClickOutside = (e: MouseEvent) => {
   class="flex absolute -top-3 -right-1 flex-col justify-start mt-2"
   bind:this={actionMenuWrapperElement}
 >
-  <a aria-label="Open URL" href={url} target="_blank" class="flex justify-center p-3">
+  <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+  <a
+    aria-label="Open URL"
+    href={url}
+    target="_blank"
+    rel="external noreferrer"
+    class="flex justify-center p-3"
+  >
     <svg
       class="size-5 text-neutral-900 dark:text-neutral-100"
       xmlns="http://www.w3.org/2000/svg"
@@ -73,8 +103,8 @@ const handleClickOutside = (e: MouseEvent) => {
         stroke-linecap="round"
         stroke-linejoin="round"
         stroke-width="16"
-      /></svg
-    >
+      />
+    </svg>
   </a>
   <button
     aria-label="Toggle Popover"
@@ -114,6 +144,28 @@ const handleClickOutside = (e: MouseEvent) => {
       //top: anchor(--a-${id} bottom);
     `}
     >
+      {#if showPin && handleTogglePin}
+        <button
+          type="button"
+          class="grid items-center grid-cols-[28px_1fr] disabled:cursor-not-allowed disabled:opacity-40"
+          disabled={isPinDisabled || isPinning}
+          aria-pressed={isPinned}
+          title={isPinDisabled
+            ? `Maximum ${MAX_PINNED_BOOKMARKS} pinned bookmarks reached`
+            : pinLabel}
+          onclick={onPinClick}
+        >
+          <Pin
+            class={cn(
+              "size-5",
+              isPinned
+                ? "fill-amber-500 text-amber-500 dark:fill-amber-400 dark:text-amber-400"
+                : "text-neutral-900 dark:text-neutral-100"
+            )}
+          />
+          <span class="font-light text-left">{pinLabel}</span>
+        </button>
+      {/if}
       <button class="grid items-center grid-cols-[28px_1fr]" onclick={handleMetadataSidebarOpen}>
         <svg
           class="size-5 text-neutral-900 dark:text-neutral-100"

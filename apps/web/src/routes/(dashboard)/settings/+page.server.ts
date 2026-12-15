@@ -140,9 +140,12 @@ export const load: PageServerLoad = async (event) => {
     console.error("Err: ", String(error))
 
     return {
+      user: null,
+      session,
+      feeds: { count: 0, data: [] },
       bookmarks: { count: 0, data: [] },
       feedEntries: { count: 0, data: [] },
-      error,
+      error: error instanceof Error ? error.message : String(error),
     }
   }
 }

@@ -1,3 +1,4 @@
+// Changes to trigger diff
 import { format } from "@formkit/tempo"
 import { type HttpBindings, serve } from "@hono/node-server"
 import { Hono } from "hono"
@@ -19,6 +20,14 @@ app.route("/img", img)
 
 app.use(logger())
 app.use(prettyJSON())
+
+// Keep probes independent of authentication and the production rate limit.
+// This reports HTTP availability; it does not check the database or storage.
+app.get("/health", (c) => {
+  c.header("Cache-Control", "no-store")
+  return c.json({ status: "ok", service: "briefkasten-api" }, 200)
+})
+
 if (process.env.NODE_ENV === "production") {
   app.use(
     rateLimiter({
