@@ -8,6 +8,7 @@
   import MediaQuery from "$lib/components/MediaQuery.svelte"
   import { Badge } from "$lib/components/ui/badge"
   import { BookmarksService } from "$lib/state/bookmarks.svelte"
+  import { useFeatureFlags } from "$lib/state/featureFlags.svelte"
   import { useInterface } from "$lib/state/ui.svelte"
   import type { Category } from "$lib/types/zod.js"
   import { cn } from "$lib/utils"
@@ -21,6 +22,7 @@
   let deleteElement = $state<HTMLDialogElement>()
 
   const ui = useInterface()
+  const featureFlagsStore = useFeatureFlags()
   const bookmarksService = getContext(BookmarksService)
 
   const {
@@ -38,8 +40,8 @@
   let isOptionsOpen = $state(false)
   let isUpdatingPin = $state(false)
   const archiveActionLabel = $derived(bookmark.archived ? "Restore" : "Archive")
-  const showPin = $derived(!bookmark.archived)
-  const isPinned = $derived(Boolean(bookmark.pinned))
+  const showPin = $derived(featureFlagsStore.flags.PIN_BOOKMARK && !bookmark.archived)
+  const isPinned = $derived(featureFlagsStore.flags.PIN_BOOKMARK && Boolean(bookmark.pinned))
   const isPinDisabled = $derived(!isPinned && !bookmarksService.canPinMore)
 
   const handleMetadataSidebarOpen = () => {

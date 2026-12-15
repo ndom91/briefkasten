@@ -1,7 +1,9 @@
 import { toast } from "svelte-sonner"
+import { useFeatureFlags } from "$lib/state/featureFlags.svelte"
 import { MAX_PINNED_BOOKMARKS } from "$lib/types"
 
 type Bookmark = LoadBookmarkFlatTags
+const featureFlagsStore = useFeatureFlags()
 
 const toTimestamp = (value: Date | string | undefined) => {
   if (!value) return 0
@@ -10,8 +12,10 @@ const toTimestamp = (value: Date | string | undefined) => {
 }
 
 const compareBookmarks = (a: Bookmark, b: Bookmark) => {
-  const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
-  if (pinDiff !== 0) return pinDiff
+  if (featureFlagsStore.flags.PIN_BOOKMARK) {
+    const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
+    if (pinDiff !== 0) return pinDiff
+  }
   return toTimestamp(b.createdAt) - toTimestamp(a.createdAt)
 }
 
@@ -32,6 +36,7 @@ export class BookmarksService {
   }
 
   get pinnedCount() {
+    if (!featureFlagsStore.flags.PIN_BOOKMARK) return 0
     return this.bookmarks.filter((bk) => !bk.archived && bk.pinned).length
   }
 
@@ -109,7 +114,7 @@ export class BookmarksService {
   }
 
   async togglePin(bookmark: Bookmark): Promise<Bookmark | null> {
-    if (bookmark.archived) return null
+    if (!featureFlagsStore.flags.PIN_BOOKMARK || bookmark.archived) return null
     const nextPinned = !bookmark.pinned
     if (nextPinned && !this.canPinMore) {
       return null

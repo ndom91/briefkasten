@@ -1,6 +1,7 @@
 import { json, text } from "@sveltejs/kit"
 import z from "zod"
 import { requireUser } from "$/lib/auth"
+import { extractFeatureFlagOverrides } from "$lib/feature-flags"
 import { db } from "$lib/prisma"
 import type { RequestHandler } from "./$types"
 
@@ -43,9 +44,20 @@ export const PUT: RequestHandler = async (event) => {
     const { userId } = requireUser(event)
     const { data } = userSettingsSchema.parse(await event.request.json())
 
+    const existingUser = await db.user.findFirst({
+      where: { id: userId },
+      select: { settings: true },
+    })
+    const existingFeatureFlags = extractFeatureFlagOverrides(existingUser?.settings)
+
     const prismaResult = await db.user.update({
       data: {
-        settings: data.settings,
+        settings: {
+          ...data.settings,
+          ...(Object.keys(existingFeatureFlags).length > 0
+            ? { featureFlags: existingFeatureFlags }
+            : {}),
+        },
       },
       where: {
         id: userId,
