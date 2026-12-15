@@ -4,6 +4,12 @@
   <p><strong>A personal dashboard for bookmarks and RSS feeds</strong></p>
   <p>Save links for later, organize your reading list, and follow the sites you care about.</p>
   <p>
+    <a href="https://docs.google.com/document/d/15Gud9-h9a7PnRkyyZWMuKgXccaRdF9rcQVr7cE-D2CM/edit?tab=t.0">
+      <img src="https://img.shields.io/badge/DOKUMENTASI_PROYEK-Buka_Google_Docs-4285F4?style=for-the-badge&amp;logo=googledocs&amp;logoColor=white" alt="Buka Dokumentasi Proyek (Google Docs)">
+    </a>
+  </p>
+  <p>
+    <a href="https://docs.google.com/document/d/15Gud9-h9a7PnRkyyZWMuKgXccaRdF9rcQVr7cE-D2CM/edit?tab=t.0"><strong>📄 Dokumentasi Proyek</strong></a> ·
     <a href="https://briefkastenhq.com">Upstream demo</a> ·
     <a href="https://docs.briefkastenhq.com">Upstream documentation</a> ·
     <a href="#features">Features</a> ·
@@ -20,6 +26,10 @@
   <img src="https://img.shields.io/badge/pnpm-11.6.0-C96800?style=flat-square&amp;logo=pnpm&amp;logoColor=white" alt="pnpm 11.6.0">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-238636?style=flat-square" alt="MIT license"></a>
 </p>
+
+> [!IMPORTANT]
+> ### 📄 Dokumentasi Lengkap Proyek (Google Docs)
+> **[👉 Buka Dokumentasi Proyek di Google Docs](https://docs.google.com/document/d/15Gud9-h9a7PnRkyyZWMuKgXccaRdF9rcQVr7cE-D2CM/edit?tab=t.0)**
 
 <a name="features"></a>
 
