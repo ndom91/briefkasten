@@ -45,3 +45,21 @@ export const signOutByCookies = async (page: Page) => {
   await openLogin(page)
   await expect(page.locator("#email")).toBeVisible()
 }
+
+// Dashboard pages keep fetching right after load; clicking before Svelte has
+// hydrated silently does nothing, so wait for the network to settle first.
+export const gotoSettled = async (page: Page, path: string) => {
+  await page.goto(path)
+  await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined)
+}
+
+// Bookmarks point at the app itself so the server-side metadata fetch needs no
+// internet. The screenshot worker may be unreachable and make the API answer
+// with an error after the bookmark is saved, so the page itself is the check.
+export const createBookmarks = async (page: Page, titles: string[]) => {
+  for (const title of titles) {
+    await page.request.post("/api/v1/bookmarks", {
+      data: [{ title, url: new URL(`/login?e2e=${randomUUID()}`, page.url()).href }],
+    })
+  }
+}
