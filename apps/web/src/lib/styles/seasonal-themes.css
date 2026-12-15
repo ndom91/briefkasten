@@ -1,12 +1,9 @@
 /* ==========================================================================
    Seasonal Themes: Christmas (Natal) & Chinese New Year (Imlek)
    Applied via html[data-seasonal-theme="christmas" | "cny"]
-   Supports both Light and Dark mode seamlessly.
+   Supports both Light and Dark mode using shared semantic CSS variables.
    ========================================================================== */
 
-/* --------------------------------------------------------------------------
-   CHRISTMAS / NATAL — LIGHT MODE (Nordic Winter Cabin: Ivory, Pine, Crimson, Gold)
-   -------------------------------------------------------------------------- */
 html[data-seasonal-theme="christmas"] {
   --background: #fdf8f2;
   --foreground: #1e1612;
@@ -33,74 +30,34 @@ html[data-seasonal-theme="christmas"] {
   --sidebar-accent-foreground: #14532d;
   --sidebar-border: #e2cfb6;
   --sidebar-ring: #ca8a04;
-}
-
-html[data-seasonal-theme="christmas"] body {
-  background-color: #fdf8f2;
-  background-image:
+  --seasonal-bg-glow:
     radial-gradient(ellipse 65% 45% at 8% 0%, rgba(185, 28, 28, 0.08), transparent 62%),
     radial-gradient(ellipse 60% 45% at 94% 6%, rgba(22, 101, 52, 0.09), transparent 60%),
     radial-gradient(ellipse 50% 40% at 50% 100%, rgba(202, 138, 4, 0.07), transparent 65%);
+  --seasonal-selection-bg: rgba(185, 28, 28, 0.18);
+  --seasonal-selection-fg: #7f1d1d;
+  --seasonal-nav-bg: rgba(252, 245, 236, 0.9);
+  --seasonal-nav-border: rgba(202, 138, 4, 0.32);
+  --seasonal-nav-shadow: 0 1px 14px rgba(185, 28, 28, 0.06);
+  --seasonal-aside-bg: rgba(248, 239, 228, 0.96);
+  --seasonal-aside-border: rgba(202, 138, 4, 0.28);
+  --seasonal-active-bg: #fffcf7;
+  --seasonal-active-border: rgba(185, 28, 28, 0.35);
+  --seasonal-active-fg: #991b1b;
+  --seasonal-active-shadow: 0 0 0 2px rgba(202, 138, 4, 0.35), 0 4px 12px rgba(185, 28, 28, 0.1);
+  --seasonal-section-bg: rgba(250, 241, 230, 0.85);
+  --seasonal-section-border: rgba(202, 138, 4, 0.28);
+  --seasonal-section-shadow: 0 4px 20px rgba(120, 65, 25, 0.06);
+  --seasonal-bookmark-bg: rgba(255, 252, 247, 0.94);
+  --seasonal-bookmark-border: rgba(212, 188, 152, 0.75);
+  --seasonal-bookmark-hover-border: rgba(185, 28, 28, 0.45);
+  --seasonal-bookmark-hover-shadow: 0 10px 24px -8px rgba(185, 28, 28, 0.15);
+  --seasonal-card-bg: rgba(251, 244, 234, 0.92);
+  --seasonal-card-border: rgba(202, 138, 4, 0.26);
+  --seasonal-row-hover-bg: rgba(246, 234, 219, 0.7);
+  --seasonal-scrollbar: rgba(185, 28, 28, 0.28);
 }
 
-html[data-seasonal-theme="christmas"] ::selection {
-  background-color: rgba(185, 28, 28, 0.18);
-  color: #7f1d1d;
-}
-
-html[data-seasonal-theme="christmas"] nav.border-b {
-  background-color: rgba(252, 245, 236, 0.9) !important;
-  border-bottom-color: rgba(202, 138, 4, 0.32) !important;
-  box-shadow: 0 1px 14px rgba(185, 28, 28, 0.06);
-}
-
-html[data-seasonal-theme="christmas"] aside {
-  background-color: rgba(248, 239, 228, 0.96) !important;
-  border-right-color: rgba(202, 138, 4, 0.28) !important;
-}
-
-html[data-seasonal-theme="christmas"] aside button.active {
-  background-color: #fffcf7 !important;
-  border-color: rgba(185, 28, 28, 0.35) !important;
-  color: #991b1b !important;
-  box-shadow:
-    0 0 0 2px rgba(202, 138, 4, 0.35),
-    0 4px 12px rgba(185, 28, 28, 0.1) !important;
-}
-
-html[data-seasonal-theme="christmas"] main section.rounded-xl {
-  background-color: rgba(250, 241, 230, 0.85) !important;
-  border-color: rgba(202, 138, 4, 0.28) !important;
-  box-shadow: 0 4px 20px rgba(120, 65, 25, 0.06);
-}
-
-html[data-seasonal-theme="christmas"] [data-dashboard-card="bookmark"] {
-  background-color: rgba(255, 252, 247, 0.94) !important;
-  border-color: rgba(212, 188, 152, 0.75) !important;
-}
-
-html[data-seasonal-theme="christmas"] [data-dashboard-card="bookmark"]:hover {
-  border-color: rgba(185, 28, 28, 0.45) !important;
-  box-shadow: 0 10px 24px -8px rgba(185, 28, 28, 0.15);
-}
-
-html[data-seasonal-theme="christmas"] [data-slot="card"] {
-  background-color: rgba(251, 244, 234, 0.92) !important;
-  border-color: rgba(202, 138, 4, 0.26) !important;
-}
-
-html[data-seasonal-theme="christmas"] .bookmark-row:hover,
-html[data-seasonal-theme="christmas"] .bookmark-row:focus {
-  background-color: rgba(246, 234, 219, 0.7) !important;
-}
-
-html[data-seasonal-theme="christmas"] ::-webkit-scrollbar-thumb {
-  background-color: rgba(185, 28, 28, 0.28);
-}
-
-/* --------------------------------------------------------------------------
-   CHRISTMAS / NATAL — DARK MODE (Midnight Spruce, Ruby Hearth, Antique Gold)
-   -------------------------------------------------------------------------- */
 html.dark[data-seasonal-theme="christmas"] {
   --background: #08130f;
   --foreground: #f8f1e7;
@@ -127,74 +84,34 @@ html.dark[data-seasonal-theme="christmas"] {
   --sidebar-accent-foreground: #fde68a;
   --sidebar-border: rgba(234, 179, 8, 0.18);
   --sidebar-ring: #f59e0b;
-}
-
-html.dark[data-seasonal-theme="christmas"] body {
-  background-color: #08130f;
-  background-image:
+  --seasonal-bg-glow:
     radial-gradient(ellipse 65% 45% at 10% 0%, rgba(220, 38, 38, 0.16), transparent 62%),
     radial-gradient(ellipse 60% 45% at 92% 4%, rgba(16, 185, 129, 0.14), transparent 60%),
     radial-gradient(ellipse 55% 40% at 50% 100%, rgba(245, 158, 11, 0.1), transparent 68%);
+  --seasonal-selection-bg: rgba(245, 158, 11, 0.28);
+  --seasonal-selection-fg: #fef3c7;
+  --seasonal-nav-bg: rgba(11, 26, 20, 0.88);
+  --seasonal-nav-border: rgba(245, 158, 11, 0.24);
+  --seasonal-nav-shadow: 0 2px 18px rgba(0, 0, 0, 0.35);
+  --seasonal-aside-bg: rgba(10, 24, 19, 0.95);
+  --seasonal-aside-border: rgba(245, 158, 11, 0.2);
+  --seasonal-active-bg: rgba(22, 51, 41, 0.95);
+  --seasonal-active-border: rgba(245, 158, 11, 0.45);
+  --seasonal-active-fg: #fde68a;
+  --seasonal-active-shadow: 0 0 0 2px rgba(245, 158, 11, 0.28), 0 0 18px rgba(220, 38, 38, 0.2);
+  --seasonal-section-bg: rgba(14, 33, 26, 0.86);
+  --seasonal-section-border: rgba(245, 158, 11, 0.2);
+  --seasonal-section-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
+  --seasonal-bookmark-bg: rgba(18, 41, 33, 0.92);
+  --seasonal-bookmark-border: rgba(245, 158, 11, 0.2);
+  --seasonal-bookmark-hover-border: rgba(251, 191, 36, 0.55);
+  --seasonal-bookmark-hover-shadow: 0 12px 28px -8px rgba(245, 158, 11, 0.2);
+  --seasonal-card-bg: rgba(15, 34, 27, 0.9);
+  --seasonal-card-border: rgba(245, 158, 11, 0.2);
+  --seasonal-row-hover-bg: rgba(24, 54, 43, 0.65);
+  --seasonal-scrollbar: rgba(245, 158, 11, 0.28);
 }
 
-html.dark[data-seasonal-theme="christmas"] ::selection {
-  background-color: rgba(245, 158, 11, 0.28);
-  color: #fef3c7;
-}
-
-html.dark[data-seasonal-theme="christmas"] nav.border-b {
-  background-color: rgba(11, 26, 20, 0.88) !important;
-  border-bottom-color: rgba(245, 158, 11, 0.24) !important;
-  box-shadow: 0 2px 18px rgba(0, 0, 0, 0.35);
-}
-
-html.dark[data-seasonal-theme="christmas"] aside {
-  background-color: rgba(10, 24, 19, 0.95) !important;
-  border-right-color: rgba(245, 158, 11, 0.2) !important;
-}
-
-html.dark[data-seasonal-theme="christmas"] aside button.active {
-  background-color: rgba(22, 51, 41, 0.95) !important;
-  border-color: rgba(245, 158, 11, 0.45) !important;
-  color: #fde68a !important;
-  box-shadow:
-    0 0 0 2px rgba(245, 158, 11, 0.28),
-    0 0 18px rgba(220, 38, 38, 0.2) !important;
-}
-
-html.dark[data-seasonal-theme="christmas"] main section.rounded-xl {
-  background-color: rgba(14, 33, 26, 0.86) !important;
-  border-color: rgba(245, 158, 11, 0.2) !important;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
-}
-
-html.dark[data-seasonal-theme="christmas"] [data-dashboard-card="bookmark"] {
-  background-color: rgba(18, 41, 33, 0.92) !important;
-  border-color: rgba(245, 158, 11, 0.2) !important;
-}
-
-html.dark[data-seasonal-theme="christmas"] [data-dashboard-card="bookmark"]:hover {
-  border-color: rgba(251, 191, 36, 0.55) !important;
-  box-shadow: 0 12px 28px -8px rgba(245, 158, 11, 0.2);
-}
-
-html.dark[data-seasonal-theme="christmas"] [data-slot="card"] {
-  background-color: rgba(15, 34, 27, 0.9) !important;
-  border-color: rgba(245, 158, 11, 0.2) !important;
-}
-
-html.dark[data-seasonal-theme="christmas"] .bookmark-row:hover,
-html.dark[data-seasonal-theme="christmas"] .bookmark-row:focus {
-  background-color: rgba(24, 54, 43, 0.65) !important;
-}
-
-html.dark[data-seasonal-theme="christmas"] ::-webkit-scrollbar-thumb {
-  background-color: rgba(245, 158, 11, 0.28);
-}
-
-/* --------------------------------------------------------------------------
-   CHINESE NEW YEAR (IMLEK) — LIGHT MODE (Imperial Silk, Lucky Red & Royal Gold)
-   -------------------------------------------------------------------------- */
 html[data-seasonal-theme="cny"] {
   --background: #fff9f0;
   --foreground: #29120b;
@@ -221,74 +138,34 @@ html[data-seasonal-theme="cny"] {
   --sidebar-accent-foreground: #b91c1c;
   --sidebar-border: #ebca8d;
   --sidebar-ring: #d97706;
-}
-
-html[data-seasonal-theme="cny"] body {
-  background-color: #fff9f0;
-  background-image:
+  --seasonal-bg-glow:
     radial-gradient(ellipse 65% 45% at 8% 0%, rgba(220, 38, 38, 0.11), transparent 62%),
     radial-gradient(ellipse 60% 45% at 92% 4%, rgba(245, 158, 11, 0.14), transparent 60%),
     radial-gradient(ellipse 50% 40% at 50% 100%, rgba(220, 38, 38, 0.07), transparent 65%);
+  --seasonal-selection-bg: rgba(220, 38, 38, 0.18);
+  --seasonal-selection-fg: #7f1d1d;
+  --seasonal-nav-bg: rgba(255, 246, 232, 0.92);
+  --seasonal-nav-border: rgba(217, 119, 6, 0.38);
+  --seasonal-nav-shadow: 0 1px 14px rgba(220, 38, 38, 0.08);
+  --seasonal-aside-bg: rgba(254, 243, 226, 0.96);
+  --seasonal-aside-border: rgba(217, 119, 6, 0.34);
+  --seasonal-active-bg: #fffdf8;
+  --seasonal-active-border: rgba(220, 38, 38, 0.45);
+  --seasonal-active-fg: #b91c1c;
+  --seasonal-active-shadow: 0 0 0 2px rgba(245, 158, 11, 0.42), 0 4px 14px rgba(220, 38, 38, 0.12);
+  --seasonal-section-bg: rgba(254, 242, 222, 0.86);
+  --seasonal-section-border: rgba(217, 119, 6, 0.32);
+  --seasonal-section-shadow: 0 4px 20px rgba(180, 83, 9, 0.07);
+  --seasonal-bookmark-bg: rgba(255, 253, 248, 0.95);
+  --seasonal-bookmark-border: rgba(235, 202, 141, 0.85);
+  --seasonal-bookmark-hover-border: rgba(220, 38, 38, 0.5);
+  --seasonal-bookmark-hover-shadow: 0 10px 24px -8px rgba(220, 38, 38, 0.16);
+  --seasonal-card-bg: rgba(254, 245, 230, 0.92);
+  --seasonal-card-border: rgba(217, 119, 6, 0.3);
+  --seasonal-row-hover-bg: rgba(253, 236, 208, 0.72);
+  --seasonal-scrollbar: rgba(220, 38, 38, 0.3);
 }
 
-html[data-seasonal-theme="cny"] ::selection {
-  background-color: rgba(220, 38, 38, 0.18);
-  color: #7f1d1d;
-}
-
-html[data-seasonal-theme="cny"] nav.border-b {
-  background-color: rgba(255, 246, 232, 0.92) !important;
-  border-bottom-color: rgba(217, 119, 6, 0.38) !important;
-  box-shadow: 0 1px 14px rgba(220, 38, 38, 0.08);
-}
-
-html[data-seasonal-theme="cny"] aside {
-  background-color: rgba(254, 243, 226, 0.96) !important;
-  border-right-color: rgba(217, 119, 6, 0.34) !important;
-}
-
-html[data-seasonal-theme="cny"] aside button.active {
-  background-color: #fffdf8 !important;
-  border-color: rgba(220, 38, 38, 0.45) !important;
-  color: #b91c1c !important;
-  box-shadow:
-    0 0 0 2px rgba(245, 158, 11, 0.42),
-    0 4px 14px rgba(220, 38, 38, 0.12) !important;
-}
-
-html[data-seasonal-theme="cny"] main section.rounded-xl {
-  background-color: rgba(254, 242, 222, 0.86) !important;
-  border-color: rgba(217, 119, 6, 0.32) !important;
-  box-shadow: 0 4px 20px rgba(180, 83, 9, 0.07);
-}
-
-html[data-seasonal-theme="cny"] [data-dashboard-card="bookmark"] {
-  background-color: rgba(255, 253, 248, 0.95) !important;
-  border-color: rgba(235, 202, 141, 0.85) !important;
-}
-
-html[data-seasonal-theme="cny"] [data-dashboard-card="bookmark"]:hover {
-  border-color: rgba(220, 38, 38, 0.5) !important;
-  box-shadow: 0 10px 24px -8px rgba(220, 38, 38, 0.16);
-}
-
-html[data-seasonal-theme="cny"] [data-slot="card"] {
-  background-color: rgba(254, 245, 230, 0.92) !important;
-  border-color: rgba(217, 119, 6, 0.3) !important;
-}
-
-html[data-seasonal-theme="cny"] .bookmark-row:hover,
-html[data-seasonal-theme="cny"] .bookmark-row:focus {
-  background-color: rgba(253, 236, 208, 0.72) !important;
-}
-
-html[data-seasonal-theme="cny"] ::-webkit-scrollbar-thumb {
-  background-color: rgba(220, 38, 38, 0.3);
-}
-
-/* --------------------------------------------------------------------------
-   CHINESE NEW YEAR (IMLEK) — DARK MODE (Imperial Lacquer Red & Luminous Gold)
-   -------------------------------------------------------------------------- */
 html.dark[data-seasonal-theme="cny"] {
   --background: #180608;
   --foreground: #fef6e4;
@@ -315,67 +192,89 @@ html.dark[data-seasonal-theme="cny"] {
   --sidebar-accent-foreground: #fde047;
   --sidebar-border: rgba(251, 191, 36, 0.24);
   --sidebar-ring: #fbbf24;
-}
-
-html.dark[data-seasonal-theme="cny"] body {
-  background-color: #180608;
-  background-image:
+  --seasonal-bg-glow:
     radial-gradient(ellipse 65% 45% at 10% 0%, rgba(220, 38, 38, 0.26), transparent 60%),
     radial-gradient(ellipse 60% 45% at 92% 4%, rgba(245, 158, 11, 0.2), transparent 60%),
     radial-gradient(ellipse 55% 40% at 50% 100%, rgba(239, 68, 68, 0.12), transparent 65%);
+  --seasonal-selection-bg: rgba(251, 191, 36, 0.3);
+  --seasonal-selection-fg: #fef3c7;
+  --seasonal-nav-bg: rgba(32, 9, 12, 0.9);
+  --seasonal-nav-border: rgba(251, 191, 36, 0.3);
+  --seasonal-nav-shadow: 0 2px 20px rgba(220, 38, 38, 0.24);
+  --seasonal-aside-bg: rgba(29, 8, 11, 0.95);
+  --seasonal-aside-border: rgba(251, 191, 36, 0.25);
+  --seasonal-active-bg: rgba(66, 17, 22, 0.96);
+  --seasonal-active-border: rgba(251, 191, 36, 0.55);
+  --seasonal-active-fg: #fde047;
+  --seasonal-active-shadow: 0 0 0 2px rgba(251, 191, 36, 0.34), 0 0 20px rgba(220, 38, 38, 0.32);
+  --seasonal-section-bg: rgba(38, 11, 14, 0.88);
+  --seasonal-section-border: rgba(251, 191, 36, 0.24);
+  --seasonal-section-shadow: 0 8px 30px rgba(0, 0, 0, 0.44);
+  --seasonal-bookmark-bg: rgba(45, 13, 17, 0.92);
+  --seasonal-bookmark-border: rgba(251, 191, 36, 0.26);
+  --seasonal-bookmark-hover-border: rgba(251, 191, 36, 0.65);
+  --seasonal-bookmark-hover-shadow: 0 12px 28px -8px rgba(245, 158, 11, 0.28);
+  --seasonal-card-bg: rgba(40, 12, 15, 0.92);
+  --seasonal-card-border: rgba(251, 191, 36, 0.26);
+  --seasonal-row-hover-bg: rgba(62, 18, 24, 0.72);
+  --seasonal-scrollbar: rgba(251, 191, 36, 0.34);
 }
 
-html.dark[data-seasonal-theme="cny"] ::selection {
-  background-color: rgba(251, 191, 36, 0.3);
-  color: #fef3c7;
+/* Shared seasonal surface overrides (unlayered so they beat Tailwind utilities) */
+html[data-seasonal-theme] body {
+  background-color: var(--background);
+  background-image: var(--seasonal-bg-glow);
 }
 
-html.dark[data-seasonal-theme="cny"] nav.border-b {
-  background-color: rgba(32, 9, 12, 0.9) !important;
-  border-bottom-color: rgba(251, 191, 36, 0.3) !important;
-  box-shadow: 0 2px 20px rgba(220, 38, 38, 0.24);
+html[data-seasonal-theme] ::selection {
+  background-color: var(--seasonal-selection-bg);
+  color: var(--seasonal-selection-fg);
 }
 
-html.dark[data-seasonal-theme="cny"] aside {
-  background-color: rgba(29, 8, 11, 0.95) !important;
-  border-right-color: rgba(251, 191, 36, 0.25) !important;
+html[data-seasonal-theme] nav.border-b {
+  background-color: var(--seasonal-nav-bg);
+  border-bottom-color: var(--seasonal-nav-border);
+  box-shadow: var(--seasonal-nav-shadow);
 }
 
-html.dark[data-seasonal-theme="cny"] aside button.active {
-  background-color: rgba(66, 17, 22, 0.96) !important;
-  border-color: rgba(251, 191, 36, 0.55) !important;
-  color: #fde047 !important;
-  box-shadow:
-    0 0 0 2px rgba(251, 191, 36, 0.34),
-    0 0 20px rgba(220, 38, 38, 0.32) !important;
+html[data-seasonal-theme] aside {
+  background-color: var(--seasonal-aside-bg);
+  border-right-color: var(--seasonal-aside-border);
 }
 
-html.dark[data-seasonal-theme="cny"] main section.rounded-xl {
-  background-color: rgba(38, 11, 14, 0.88) !important;
-  border-color: rgba(251, 191, 36, 0.24) !important;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.44);
+html[data-seasonal-theme] aside button.active {
+  background-color: var(--seasonal-active-bg);
+  border-color: var(--seasonal-active-border);
+  color: var(--seasonal-active-fg);
+  box-shadow: var(--seasonal-active-shadow);
 }
 
-html.dark[data-seasonal-theme="cny"] [data-dashboard-card="bookmark"] {
-  background-color: rgba(45, 13, 17, 0.92) !important;
-  border-color: rgba(251, 191, 36, 0.26) !important;
+html[data-seasonal-theme] main section.rounded-xl {
+  background-color: var(--seasonal-section-bg);
+  border-color: var(--seasonal-section-border);
+  box-shadow: var(--seasonal-section-shadow);
 }
 
-html.dark[data-seasonal-theme="cny"] [data-dashboard-card="bookmark"]:hover {
-  border-color: rgba(251, 191, 36, 0.65) !important;
-  box-shadow: 0 12px 28px -8px rgba(245, 158, 11, 0.28);
+html[data-seasonal-theme] [data-dashboard-card="bookmark"] {
+  background-color: var(--seasonal-bookmark-bg);
+  border-color: var(--seasonal-bookmark-border);
 }
 
-html.dark[data-seasonal-theme="cny"] [data-slot="card"] {
-  background-color: rgba(40, 12, 15, 0.92) !important;
-  border-color: rgba(251, 191, 36, 0.26) !important;
+html[data-seasonal-theme] [data-dashboard-card="bookmark"]:hover {
+  border-color: var(--seasonal-bookmark-hover-border);
+  box-shadow: var(--seasonal-bookmark-hover-shadow);
 }
 
-html.dark[data-seasonal-theme="cny"] .bookmark-row:hover,
-html.dark[data-seasonal-theme="cny"] .bookmark-row:focus {
-  background-color: rgba(62, 18, 24, 0.72) !important;
+html[data-seasonal-theme] [data-slot="card"] {
+  background-color: var(--seasonal-card-bg);
+  border-color: var(--seasonal-card-border);
 }
 
-html.dark[data-seasonal-theme="cny"] ::-webkit-scrollbar-thumb {
-  background-color: rgba(251, 191, 36, 0.34);
+html[data-seasonal-theme] .bookmark-row:hover,
+html[data-seasonal-theme] .bookmark-row:focus {
+  background-color: var(--seasonal-row-hover-bg);
+}
+
+html[data-seasonal-theme] ::-webkit-scrollbar-thumb {
+  background-color: var(--seasonal-scrollbar);
 }

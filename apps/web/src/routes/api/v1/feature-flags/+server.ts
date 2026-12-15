@@ -9,7 +9,7 @@ import {
   resolveFeatureFlags,
 } from "$lib/feature-flags"
 import { db } from "$lib/prisma"
-import { getUserFeatureFlags } from "$lib/server/feature-flags"
+import { asSettingsRecord, getUserFeatureFlags } from "$lib/server/feature-flags"
 import type { RequestHandler } from "./$types"
 
 const featureFlagsUpdateSchema = z.union([
@@ -37,13 +37,6 @@ const featureFlagsUpdateSchema = z.union([
     })
     .strict(),
 ])
-
-const asSettingsRecord = (settings: unknown): Record<string, unknown> => {
-  if (settings && typeof settings === "object" && !Array.isArray(settings)) {
-    return { ...(settings as Record<string, unknown>) }
-  }
-  return {}
-}
 
 export const GET: RequestHandler = async (event) => {
   try {
