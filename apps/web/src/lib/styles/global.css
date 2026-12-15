@@ -1,11 +1,11 @@
 @import "tailwindcss";
-@plugin "@tailwindcss/typography";
-@custom-variant dark (&:where(.dark, .dark *));
-
 @import "open-props/shadows" layer(base);
 @import "open-props/easings" layer(base);
 @import "open-props/animations" layer(base);
 @import "./seasonal-themes.css";
+
+@plugin "@tailwindcss/typography";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --radius: 0.625rem;
