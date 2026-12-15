@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { newUser, signIn, signOutByCookies, signUp } from "./support"
+import { newUser, openLogin, signIn, signOutByCookies, signUp, submitSignUp } from "./support"
 
 test.describe("authentication", () => {
   test("sends visitors to the login page and remembers where they were going", async ({ page }) => {
@@ -9,7 +9,7 @@ test.describe("authentication", () => {
   })
 
   test("sign-in tells an unknown email to sign up first", async ({ page }) => {
-    await page.goto("/login")
+    await openLogin(page)
     await page.locator("#email").fill(newUser().email)
     await page.locator("#password").fill("whatever-123")
     await page.getByRole("button", { name: "Continue", exact: true }).click()
@@ -20,7 +20,7 @@ test.describe("authentication", () => {
   })
 
   test("sign-in rejects a malformed email address", async ({ page }) => {
-    await page.goto("/login")
+    await openLogin(page)
     await page.locator("#email").fill("not-an-email")
     await page.locator("#password").fill("whatever-123")
     await page.getByRole("button", { name: "Continue", exact: true }).click()
@@ -30,12 +30,12 @@ test.describe("authentication", () => {
 
   test("sign-up requires a password of at least 8 characters", async ({ page }) => {
     const user = newUser()
-    await page.goto("/login")
+    await openLogin(page)
     await page.getByRole("button", { name: "Sign up", exact: true }).click()
     await page.locator("#signup-name").fill(user.name)
     await page.locator("#signup-email").fill(user.email)
     await page.locator("#signup-password").fill("short")
-    await page.getByRole("button", { name: "Sign Up", exact: true }).click()
+    await submitSignUp(page)
 
     await expect(page.getByText("Password must be at least 8 characters long.")).toBeVisible()
     await expect(page).toHaveURL(/\/login/)
@@ -79,7 +79,7 @@ test.describe("authentication", () => {
     await page.locator("#signup-name").fill(user.name)
     await page.locator("#signup-email").fill(user.email)
     await page.locator("#signup-password").fill(user.password)
-    await page.getByRole("button", { name: "Sign Up", exact: true }).click()
+    await submitSignUp(page)
 
     await expect(page.getByText(/already exists/i)).toBeVisible()
   })
