@@ -2,8 +2,7 @@ export const DEFAULT_FEATURE_FLAGS = {
   THEME_TOGGLE: true,
   PIN_BOOKMARK: true,
   QUICK_ADD: true,
-  THEME_NATAL: true,
-  THEME_CNY: true,
+  EVENT_THEMES: true,
 } as const
 
 export type FeatureFlagKey = keyof typeof DEFAULT_FEATURE_FLAGS
