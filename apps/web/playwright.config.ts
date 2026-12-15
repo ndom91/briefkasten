@@ -18,6 +18,7 @@ export default defineConfig({
   reporter: process.env.CI ? "list" : [["html", { open: "never" }]],
   use: {
     baseURL: process.env.PW_URL ?? "http://localhost:3000",
+    actionTimeout: 10_000,
     trace: "retain-on-failure",
   },
 

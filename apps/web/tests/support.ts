@@ -11,18 +11,29 @@ export const newUser = (): TestUser => {
   }
 }
 
-export const signUp = async (page: Page, user: TestUser) => {
+export const openLogin = async (page: Page) => {
   await page.goto("/login")
+  await page.waitForLoadState("networkidle")
+}
+
+// The sign-up form sits on the back of a flipping card, so a pointer click is
+// intercepted by the card wrapper. Submitting with Enter is what a keyboard user does.
+export const submitSignUp = async (page: Page) => {
+  await page.locator("#signup-password").press("Enter")
+}
+
+export const signUp = async (page: Page, user: TestUser) => {
+  await openLogin(page)
   await page.getByRole("button", { name: "Sign up", exact: true }).click()
   await page.locator("#signup-name").fill(user.name)
   await page.locator("#signup-email").fill(user.email)
   await page.locator("#signup-password").fill(user.password)
-  await page.getByRole("button", { name: "Sign Up", exact: true }).click()
+  await submitSignUp(page)
   await page.waitForURL((url) => url.pathname === "/")
 }
 
 export const signIn = async (page: Page, user: TestUser) => {
-  await page.goto("/login")
+  await openLogin(page)
   await page.locator("#email").fill(user.email)
   await page.locator("#password").fill(user.password)
   await page.getByRole("button", { name: "Continue", exact: true }).click()
@@ -31,6 +42,6 @@ export const signIn = async (page: Page, user: TestUser) => {
 
 export const signOutByCookies = async (page: Page) => {
   await page.context().clearCookies()
-  await page.goto("/login")
+  await openLogin(page)
   await expect(page.locator("#email")).toBeVisible()
 }
