@@ -6,6 +6,7 @@
   import * as Command from "$lib/components/ui/command"
   import * as Popover from "$lib/components/ui/popover"
   import { BookmarksService } from "$lib/state/bookmarks.svelte"
+  import { useFeatureFlags } from "$lib/state/featureFlags.svelte"
   import { MAX_PINNED_BOOKMARKS } from "$lib/types"
   import { getContext } from "$lib/utils/context"
 
@@ -13,6 +14,7 @@
 
   const categories = $state(page.data.categories)
   const bookmarksService = getContext(BookmarksService)
+  const featureFlagsStore = useFeatureFlags()
   // $inspect({ categories })
 </script>
 
@@ -66,10 +68,12 @@
       </Command.Root>
     </Popover.Content>
   </Popover.Root>
-  <span
-    class="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-600 tabular-nums dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300"
-  >
-    <Pin class="size-3.5 text-amber-500" />
-    {bookmarksService.pinnedCount}/{MAX_PINNED_BOOKMARKS} pinned
-  </span>
+  {#if featureFlagsStore.flags.PIN_BOOKMARK}
+    <span
+      class="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-600 tabular-nums dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300"
+    >
+      <Pin class="size-3.5 text-amber-500" />
+      {bookmarksService.pinnedCount}/{MAX_PINNED_BOOKMARKS} pinned
+    </span>
+  {/if}
 </section>

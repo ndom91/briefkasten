@@ -1,10 +1,61 @@
 import { execSync } from "node:child_process"
-import { readFileSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { join, resolve } from "node:path"
 import { sveltekit } from "@sveltejs/kit/vite"
 import tailwindcss from "@tailwindcss/vite"
-import { defineConfig, type Rollup } from "vite"
+import { defineConfig, type Plugin, type Rollup } from "vite"
 import devtoolsJson from "vite-plugin-devtools-json"
+import { DEFAULT_FEATURE_FLAGS, parseFeatureFlagsYaml } from "./src/lib/feature-flags-parser"
+
+const FEATURE_FLAGS_VIRTUAL_ID = "virtual:feature-flags"
+const FEATURE_FLAGS_RESOLVED_ID = `\0${FEATURE_FLAGS_VIRTUAL_ID}`
+
+function featureFlagsPlugin(): Plugin {
+  const flagsPath = resolve(import.meta.dirname, "../../feature-flags.yml")
+
+  const loadFlags = () => {
+    if (!existsSync(flagsPath)) {
+      return { ...DEFAULT_FEATURE_FLAGS }
+    }
+    return parseFeatureFlagsYaml(readFileSync(flagsPath, "utf8"))
+  }
+
+  return {
+    name: "feature-flags-yaml",
+    buildStart() {
+      if (existsSync(flagsPath)) {
+        this.addWatchFile(flagsPath)
+      }
+    },
+    resolveId(id) {
+      if (id === FEATURE_FLAGS_VIRTUAL_ID) {
+        return FEATURE_FLAGS_RESOLVED_ID
+      }
+    },
+    load(id) {
+      if (id === FEATURE_FLAGS_RESOLVED_ID) {
+        const flags = loadFlags()
+        return `export const featureFlags = Object.freeze(${JSON.stringify(flags)})\nexport default featureFlags\n`
+      }
+    },
+    configureServer(server) {
+      server.watcher.add(flagsPath)
+      const onFileEvent = (changedPath: string) => {
+        if (resolve(changedPath) !== flagsPath) return
+        for (const environment of Object.values(server.environments)) {
+          const mod = environment.moduleGraph.getModuleById(FEATURE_FLAGS_RESOLVED_ID)
+          if (mod) {
+            environment.moduleGraph.invalidateModule(mod)
+          }
+        }
+        server.ws.send({ type: "full-reload" })
+      }
+      server.watcher.on("change", onFileEvent)
+      server.watcher.on("add", onFileEvent)
+      server.watcher.on("unlink", onFileEvent)
+    },
+  }
+}
 
 function bumpManifestPlugin() {
   return {
@@ -24,7 +75,7 @@ function bumpManifestPlugin() {
 }
 
 export default defineConfig({
-  plugins: [sveltekit(), tailwindcss(), devtoolsJson()],
+  plugins: [featureFlagsPlugin(), sveltekit(), tailwindcss(), devtoolsJson()],
   server: { host: "0.0.0.0" },
   build: {
     rollupOptions: { plugins: [bumpManifestPlugin()] },

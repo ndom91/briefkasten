@@ -3,6 +3,7 @@ import { zod4 } from "sveltekit-superforms/adapters"
 import type { Tag } from "$/prisma-client/client"
 import { requireUser } from "$/lib/auth"
 import { db } from "$lib/prisma"
+import { getUserFeatureFlags } from "$lib/server/feature-flags"
 import { formSchema } from "$schemas/quick-add"
 import type { LayoutServerLoad } from "./$types"
 
@@ -18,7 +19,9 @@ export const load: LayoutServerLoad = async (event) => {
     const quickAddForm = await superValidate(zod4(formSchema), {
       id: "quickAddForm",
     })
-    const [categories, tags] = await db.$transaction([
+    const { flags: userFeatureFlags, overrides: featureFlagOverrides } =
+      await getUserFeatureFlags(userId)
+    const [categories, tags] = await Promise.all([
       db.category.findMany({
         where: { userId },
       }),
@@ -38,7 +41,9 @@ export const load: LayoutServerLoad = async (event) => {
         category: true,
         tags: { include: { tag: true } },
       },
-      orderBy: [{ pinned: "desc" }, { createdAt: "desc" }],
+      orderBy: userFeatureFlags.PIN_BOOKMARK
+        ? [{ pinned: "desc" }, { createdAt: "desc" }]
+        : [{ createdAt: "desc" }],
     })) as unknown as [LoadBookmark[], number]
 
     const bookmarks = bookmarkData.map((bookmark) => {
@@ -99,6 +104,8 @@ export const load: LayoutServerLoad = async (event) => {
         count: feedCount ?? 0,
       },
       quickAddForm,
+      featureFlags: userFeatureFlags,
+      featureFlagOverrides,
       tags,
       categories: categories.map((category) => ({
         ...category,
@@ -108,9 +115,13 @@ export const load: LayoutServerLoad = async (event) => {
   } catch (error) {
     console.error(String(error))
     return {
+      bookmarks: { data: [], count: 0 },
+      feedEntries: { data: [], count: 0 },
+      feeds: { data: [], count: 0 },
       categories: [],
       tags: [],
-      error,
+      featureFlagOverrides: {},
+      error: error instanceof Error ? error.message : String(error),
       quickAddForm: undefined,
     }
   }

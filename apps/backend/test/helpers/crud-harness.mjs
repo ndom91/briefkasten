@@ -174,6 +174,9 @@ export const resetDb = () => {
   state.calls = []
   state.seq = 0
   console.error = quiet
+  if (globalThis.__crud?.featureFlags) {
+    Object.assign(globalThis.__crud.featureFlags, DEFAULT_TEST_FEATURE_FLAGS)
+  }
 }
 
 export const seed = (model, data) => {
@@ -194,12 +197,23 @@ export const callsOf = (model, op) =>
 
 // --- Resolve SvelteKit aliases and virtual modules so the real handlers can run under node:test ---
 
+const DEFAULT_TEST_FEATURE_FLAGS = {
+  THEME_TOGGLE: true,
+  PIN_BOOKMARK: true,
+  QUICK_ADD: true,
+}
+
 globalThis.__crud = {
   db,
   workerUrl: WORKER_URL,
+  featureFlags: { ...DEFAULT_TEST_FEATURE_FLAGS },
   fetchBookmarkMetadata: async (url) => ({
     metadata: { title: "Fetched title", description: "Fetched description", url },
   }),
+}
+
+export const setFeatureFlags = (overrides) => {
+  Object.assign(globalThis.__crud.featureFlags, overrides)
 }
 
 const hookSource = `
@@ -214,6 +228,8 @@ const stubs = {
   "$lib/server/fetchBookmarkMetadata":
     "export const fetchBookmarkMetadata = (url) => globalThis.__crud.fetchBookmarkMetadata(url)",
   "$env/static/public": "export const PUBLIC_WORKER_URL = globalThis.__crud.workerUrl",
+  "virtual:feature-flags":
+    "export const featureFlags = new Proxy({}, { get: (_, prop) => globalThis.__crud.featureFlags[prop] }); export default featureFlags",
 }
 const appStub = \`
 const noop = () => {}

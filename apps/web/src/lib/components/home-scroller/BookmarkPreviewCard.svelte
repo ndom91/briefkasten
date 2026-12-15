@@ -5,6 +5,7 @@
   import { PUBLIC_WORKER_URL } from "$env/static/public"
   import * as Tooltip from "$lib/components/ui/tooltip"
   import { BookmarksService } from "$lib/state/bookmarks.svelte"
+  import { useFeatureFlags } from "$lib/state/featureFlags.svelte"
   import { MAX_PINNED_BOOKMARKS } from "$lib/types"
   import { cn } from "$lib/utils"
   import { getContext } from "$lib/utils/context"
@@ -12,9 +13,10 @@
   const { item }: { item: LoadBookmarkFlatTags } = $props()
 
   const bookmarksService = getContext(BookmarksService)
+  const featureFlagsStore = useFeatureFlags()
   let isUpdatingPin = $state(false)
 
-  const isPinned = $derived(Boolean(item.pinned))
+  const isPinned = $derived(featureFlagsStore.flags.PIN_BOOKMARK && Boolean(item.pinned))
   const isPinLimitReached = $derived(!isPinned && !bookmarksService.canPinMore)
   const isPinDisabled = $derived(isPinLimitReached || isUpdatingPin)
 
@@ -27,7 +29,7 @@
   )
 
   const handleTogglePin = async () => {
-    if (isPinDisabled) return
+    if (!featureFlagsStore.flags.PIN_BOOKMARK || isPinDisabled) return
     isUpdatingPin = true
     try {
       const updated = await bookmarksService.togglePin(item)
@@ -82,32 +84,34 @@
         class="aspect-video w-64 rounded-sm bg-neutral-200 object-cover object-top dark:bg-neutral-800"
       />
     </a>
-    <Tooltip.Root>
-      <Tooltip.Trigger class="absolute right-2 top-2 outline-none">
-        {#snippet child({ props })}
-          <span {...props} class="inline-flex">
-            <button
-              type="button"
-              disabled={isPinDisabled}
-              aria-label={pinTooltipLabel}
-              aria-pressed={isPinned}
-              onclick={handleTogglePin}
-              class={cn(
-                "flex size-8 items-center justify-center rounded-full border shadow-sm backdrop-blur-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-45",
-                isPinned
-                  ? "border-amber-500 bg-amber-500 text-white hover:bg-amber-600 dark:border-amber-400 dark:bg-amber-500 dark:text-neutral-950 dark:hover:bg-amber-400"
-                  : "border-neutral-200/80 bg-white/90 text-neutral-700 hover:bg-white hover:text-neutral-950 dark:border-neutral-700/80 dark:bg-neutral-900/90 dark:text-neutral-300 dark:hover:bg-neutral-900 dark:hover:text-neutral-100"
-              )}
-            >
-              <Pin class={cn("size-4", isPinned && "fill-current")} />
-            </button>
-          </span>
-        {/snippet}
-      </Tooltip.Trigger>
-      <Tooltip.Content side="top">
-        <p>{pinTooltipLabel}</p>
-      </Tooltip.Content>
-    </Tooltip.Root>
+    {#if featureFlagsStore.flags.PIN_BOOKMARK}
+      <Tooltip.Root>
+        <Tooltip.Trigger class="absolute right-2 top-2 outline-none">
+          {#snippet child({ props })}
+            <span {...props} class="inline-flex">
+              <button
+                type="button"
+                disabled={isPinDisabled}
+                aria-label={pinTooltipLabel}
+                aria-pressed={isPinned}
+                onclick={handleTogglePin}
+                class={cn(
+                  "flex size-8 items-center justify-center rounded-full border shadow-sm backdrop-blur-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 disabled:cursor-not-allowed disabled:opacity-45",
+                  isPinned
+                    ? "border-amber-500 bg-amber-500 text-white hover:bg-amber-600 dark:border-amber-400 dark:bg-amber-500 dark:text-neutral-950 dark:hover:bg-amber-400"
+                    : "border-neutral-200/80 bg-white/90 text-neutral-700 hover:bg-white hover:text-neutral-950 dark:border-neutral-700/80 dark:bg-neutral-900/90 dark:text-neutral-300 dark:hover:bg-neutral-900 dark:hover:text-neutral-100"
+                )}
+              >
+                <Pin class={cn("size-4", isPinned && "fill-current")} />
+              </button>
+            </span>
+          {/snippet}
+        </Tooltip.Trigger>
+        <Tooltip.Content side="top">
+          <p>{pinTooltipLabel}</p>
+        </Tooltip.Content>
+      </Tooltip.Root>
+    {/if}
   </div>
   <div class="flex w-64 min-w-0 flex-col gap-1">
     <div class="flex items-center justify-between gap-3">

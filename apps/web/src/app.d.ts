@@ -20,3 +20,10 @@ declare namespace App {
   // interface PrivateEnv {}
   // interface PublicEnv {}
 }
+
+declare module "virtual:feature-flags" {
+  import type { FeatureFlags } from "$lib/feature-flags-parser"
+
+  export const featureFlags: Readonly<FeatureFlags>
+  export default featureFlags
+}

@@ -1,6 +1,8 @@
 import Fuse, { type IFuseOptions } from "fuse.js"
+import { useFeatureFlags } from "$lib/state/featureFlags.svelte"
 
 type Bookmark = LoadBookmarkFlatTags
+const featureFlagsStore = useFeatureFlags()
 
 const fuseOptions: IFuseOptions<Bookmark> = {
   useTokenSearch: true,
@@ -37,10 +39,11 @@ export class BookmarkSearchService {
     if (!trimmed || !this.fuse) {
       return []
     }
-    return this.fuse
-      .search(trimmed, { limit })
-      .map((result) => result.item)
-      .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))
+    const results = this.fuse.search(trimmed, { limit }).map((result) => result.item)
+    if (!featureFlagsStore.flags.PIN_BOOKMARK) {
+      return results
+    }
+    return results.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))
   }
 
   add(bookmark: Bookmark) {

@@ -3,6 +3,7 @@ import z from "zod"
 import { requireUser } from "$lib/auth"
 import { db } from "$lib/prisma"
 import { createBookmarks } from "$lib/server/bookmarks"
+import { getUserFeatureFlags } from "$lib/server/feature-flags"
 import { MAX_PINNED_BOOKMARKS } from "$lib/types"
 import type { RequestHandler } from "./$types"
 
@@ -45,6 +46,7 @@ export const GET: RequestHandler = async (event) => {
     }
 
     const search = query ? query.split(/\s+/).join(" & ") : undefined
+    const { flags: userFeatureFlags } = await getUserFeatureFlags(userId)
 
     const [data, count] = (await db.bookmark.findManyAndCount({
       take: limit,
@@ -62,7 +64,9 @@ export const GET: RequestHandler = async (event) => {
         category: true,
         tags: { include: { tag: true } },
       },
-      orderBy: [{ pinned: "desc" }, { createdAt: "desc" }],
+      orderBy: userFeatureFlags.PIN_BOOKMARK
+        ? [{ pinned: "desc" }, { createdAt: "desc" }]
+        : [{ createdAt: "desc" }],
     })) as unknown as [LoadBookmark[], number]
 
     const bookmarks = data.map(flattenBookmarkTags)
@@ -82,6 +86,11 @@ export const PUT: RequestHandler = async (event) => {
   try {
     const { userId } = requireUser(event)
     const { id, update } = bookmarkUpdateInputSchema.parse(await event.request.json())
+    const { flags: userFeatureFlags } = await getUserFeatureFlags(userId)
+
+    if (!userFeatureFlags.PIN_BOOKMARK && update.pinned !== undefined) {
+      return json({ error: "Pin bookmark feature is disabled" }, { status: 403 })
+    }
 
     const existing = await db.bookmark.findFirst({
       where: {

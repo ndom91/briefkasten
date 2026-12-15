@@ -9,11 +9,14 @@
   import { Button } from "$lib/components/ui/button"
   import * as Popover from "$lib/components/ui/popover"
   import * as Tooltip from "$lib/components/ui/tooltip"
+  import { useFeatureFlags } from "$lib/state/featureFlags.svelte"
   import { useInterface } from "$lib/state/ui.svelte"
   import { cn } from "$lib/utils"
   import { isEditableTarget } from "$lib/utils/keyboard"
 
   const { showSearch = true, showQuickAdd = true, showSidebar = true } = $props()
+  const featureFlagsStore = useFeatureFlags()
+  const isQuickAddEnabled = $derived(showQuickAdd && featureFlagsStore.flags.QUICK_ADD)
   const ui = useInterface()
   let searchInputEl = $state<HTMLInputElement>()
 
@@ -22,7 +25,7 @@
       return
     }
 
-    if (event.altKey && event.key === "n") {
+    if (isQuickAddEnabled && event.altKey && event.key === "n") {
       event.preventDefault()
       ui.toggleQuickAdd()
     }
@@ -87,8 +90,10 @@
         <KeyboardIndicator key="/" class="absolute right-3 top-2 hidden text-xs md:block" />
       </div>
     {/if}
-    <ThemeToggle />
-    {#if showQuickAdd}
+    {#if featureFlagsStore.flags.THEME_TOGGLE}
+      <ThemeToggle />
+    {/if}
+    {#if isQuickAddEnabled}
       <Popover.Root bind:open={ui.quickAddOpen}>
         <Popover.Trigger>
           {#snippet child({ props })}

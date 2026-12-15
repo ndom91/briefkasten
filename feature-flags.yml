@@ -1,0 +1,12 @@
+# Feature Flags Configuration
+# Ubah nilai true / false di file ini, lalu simpan (saat dev server jalan akan auto-reload)
+# atau build ulang, tanpa perlu mengubah file CI/CD (.github/workflows/ci.yml / cd.yml).
+
+# Menampilkan/menyembunyikan tombol ganti tema Light/Dark di navbar
+THEME_TOGGLE: true
+
+# Mengaktifkan/mematikan fitur Pin Bookmark (tombol pin, badge, counter, sorting, & API)
+PIN_BOOKMARK: false
+
+# Mengaktifkan/mematikan tombol Quick Add & shortcut Alt+N di navbar
+QUICK_ADD: true

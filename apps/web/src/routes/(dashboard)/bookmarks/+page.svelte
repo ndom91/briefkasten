@@ -12,6 +12,7 @@
   import { Navbar } from "$lib/components/navbar"
   import { BookmarkSearchService } from "$lib/state/bookmarkSearch.svelte"
   import { BookmarksService } from "$lib/state/bookmarks.svelte"
+  import { useFeatureFlags } from "$lib/state/featureFlags.svelte"
   import { useInterface } from "$lib/state/ui.svelte"
   import { getContext } from "$lib/utils/context"
   import { isEditableTarget } from "$lib/utils/keyboard"
@@ -19,6 +20,7 @@
   import FilterBar from "./FilterBar.svelte"
 
   const ui = useInterface()
+  const featureFlagsStore = useFeatureFlags()
   const bookmarkService = getContext(BookmarksService)
   const searchService = new BookmarkSearchService()
 
@@ -26,7 +28,7 @@
     void searchService.load().catch((error) => logger.error(String(error)))
 
     const showQuickAdd = page.url.searchParams.get("quickAdd")
-    if (showQuickAdd === "true") {
+    if (featureFlagsStore.flags.QUICK_ADD && showQuickAdd === "true") {
       await goto(resolve("/bookmarks"))
       ui.toggleQuickAdd()
     }

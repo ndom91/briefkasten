@@ -4,6 +4,7 @@
   import Bell from "$lib/assets/bell.png"
   import Browser from "$lib/assets/browser.png"
   import { BookmarksService } from "$lib/state/bookmarks.svelte"
+  import { useFeatureFlags } from "$lib/state/featureFlags.svelte"
   import { MAX_PINNED_BOOKMARKS, ScrollerTypes } from "$lib/types"
   import { getContext } from "$lib/utils/context"
   import { capitalize } from "$lib/utils/text"
@@ -18,6 +19,7 @@
 
   const { type, items, count }: Props = $props()
   const bookmarksService = getContext(BookmarksService)
+  const featureFlagsStore = useFeatureFlags()
 
   let element = $state<HTMLElement | undefined>()
   let previousFirstItemId = $state<string | undefined>()
@@ -50,7 +52,7 @@
       >
         {type === ScrollerTypes.FEEDS ? `Unread Feed Items (${count})` : capitalize(type)}
       </h2>
-      {#if type === ScrollerTypes.BOOKMARKS && items.length}
+      {#if featureFlagsStore.flags.PIN_BOOKMARK && type === ScrollerTypes.BOOKMARKS && items.length}
         <span
           class="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-white/80 px-2.5 py-0.5 text-xs font-medium text-neutral-600 tabular-nums dark:border-neutral-700 dark:bg-neutral-800/80 dark:text-neutral-300"
         >
